@@ -1,0 +1,12 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+test-results/
+playwright-report/
+.DS_Store
+
+# Notes, memory and skills stay on this machine. The README is the one exception.
+*.md
+!README.md
+.claude/

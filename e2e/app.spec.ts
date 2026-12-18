@@ -1,0 +1,86 @@
+import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+
+const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+
+async function openFile(page: import('@playwright/test').Page, text: string) {
+  const chooser = page.waitForEvent('filechooser');
+  await page.keyboard.press(`${mod}+o`);
+  await (await chooser).setFiles({ name: 'note.md', mimeType: 'text/markdown', buffer: Buffer.from(text) });
+  await expect(page.locator('#name')).toHaveText('note.md');
+}
+
+test.beforeEach(async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/');
+  await expect(page.locator('.cm-content')).toBeFocused();
+});
+
+test('starts ready to type', async ({ page }) => {
+  await page.keyboard.type('hello');
+  await expect(page.locator('.cm-content')).toContainText('hello');
+  await expect(page.locator('#name')).toHaveText('• Untitled');
+});
+
+test('renders markdown and math, and shows source at the cursor', async ({ page }) => {
+  await openFile(page, 'intro\n\n# Title\n\n**bold** and $x^2$\n\n$$\n\\int_0^1 x\n$$\n\n- [ ] task\n\nend');
+  const content = page.locator('.cm-content');
+  await expect(content.locator('.katex')).toHaveCount(2);
+  await expect(content.locator('.cm-h1')).toHaveText('Title');
+  await expect(content).not.toContainText('**');
+  await expect(content.locator('.cm-task')).toHaveCount(1);
+
+  await content.locator('.cm-h1').click();
+  await expect(content.locator('.cm-h1')).toHaveText('# Title');
+
+  await content.locator('.cm-math-block').click();
+  await expect(content).toContainText('\\int_0^1 x');
+});
+
+test('arrow keys enter block math', async ({ page }) => {
+  await openFile(page, 'above\n$$\ny\n$$\nbelow');
+  await expect(page.locator('.cm-math-block')).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.cm-content')).toContainText('$$');
+});
+
+test('saving an untouched file gives back the same bytes', async ({ page }) => {
+  const original = '\uFEFF# Title\r\n\r\nmixed\nendings  \r\n';
+  await openFile(page, original);
+  const download = page.waitForEvent('download');
+  await page.keyboard.press(`${mod}+s`);
+  expect(await readFile(await (await download).path())).toEqual(Buffer.from(original));
+});
+
+test('source view shows the raw text', async ({ page }) => {
+  await openFile(page, 'a\n\n**b** $c$');
+  await page.keyboard.press(`${mod}+/`);
+  await expect(page.locator('.cm-content')).toContainText('**b** $c$');
+  await expect(page.locator('#mode')).toHaveText('Source');
+});
+
+test('stays responsive in a 10,000 line document', async ({ page }) => {
+  const block = '## Heading\n\nSome **bold**, *italic* and $a_i$ text.\n\n$$\nx^2\n$$\n\n- item\n\n';
+  await openFile(page, block.repeat(1000));
+  await expect(page.locator('.katex').first()).toBeVisible();
+  await page.waitForTimeout(1500); // let background parsing finish
+
+  const timings = await page.evaluate(async () => {
+    const content = document.querySelector('.cm-content') as HTMLElement;
+    content.focus();
+    const times: number[] = [];
+    for (let i = 0; i < 40; i++) {
+      const start = performance.now();
+      document.execCommand('insertText', false, 'x');
+      content.getBoundingClientRect();
+      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+      times.push(performance.now() - start);
+    }
+    return times.sort((a, b) => a - b);
+  });
+  const median = timings[20];
+  console.log(`keystroke to frame: median ${median.toFixed(1)} ms, worst ${timings[39].toFixed(1)} ms`);
+  // Shared CI machines are slower and noisier.
+  expect(median).toBeLessThan(process.env.CI ? 100 : 50);
+});
