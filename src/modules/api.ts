@@ -52,6 +52,14 @@ export interface RenderContext extends DocumentContext {
   renderMarkdown(markdown: string, element: HTMLElement): () => void;
   /** Moves the cursor, which shows the source there. */
   moveCursor(pos: number): void;
+  /** Reads a file the note embeds: a path relative to the note, or absolute. */
+  readFile(src: string): Promise<Blob>;
+  /** Opens an embedded file in its default app. */
+  openFile(src: string): void;
+  /** Opens an embedded note in Milo. */
+  openNote(src: string): void;
+  /** Call after content finishes loading and changes size. */
+  layoutChanged(): void;
 }
 
 /** Draws one kind of syntax in place of its source while the cursor is elsewhere. */

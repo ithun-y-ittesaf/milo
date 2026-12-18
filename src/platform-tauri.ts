@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
-import type { Platform } from './platform';
+import { type Platform, typeOf } from './platform';
 
 const filters = [{ name: 'Markdown', extensions: ['md', 'markdown', 'txt'] }];
 const confirm = (message: string) => ask(message, { title: 'Milo', kind: 'warning' });
@@ -15,6 +15,13 @@ export const tauri: Platform = {
   },
   choosePath: (suggested) => save({ filters, defaultPath: suggested }),
   write: (path, contents, expected) => invoke('write_document', { path, contents, expected }),
+  read: (path) => invoke<string>('read_document', { path }),
+  async readEmbed(document, src) {
+    const bytes = await invoke<ArrayBuffer>('read_embed', { document, src });
+    return new Blob([bytes], { type: typeOf(src) });
+  },
+  resolveEmbed: (document, src) => invoke<string>('resolve_embed', { document, src }),
+  openEmbed: (document, src) => invoke('open_embed', { document, src }),
   confirm,
   setTitle(title) {
     void getCurrentWindow().setTitle(title);

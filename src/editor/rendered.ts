@@ -9,6 +9,21 @@ import { collectNodes, nodesIn } from './nodes';
 export const renderers = Facet.define<Renderer>();
 
 type ReadSetting = (key: string) => SettingValue | undefined;
+/** What the app offers renderers for files. Provided by main.ts. */
+export interface EmbedHost {
+  readFile(src: string): Promise<Blob>;
+  openFile(src: string): void;
+  openNote(src: string): void;
+}
+
+const noHost: EmbedHost = {
+  readFile: () => Promise.reject(new Error('Files are not available here.')),
+  openFile: () => {},
+  openNote: () => {},
+};
+
+export const embedHost = Facet.define<EmbedHost, EmbedHost>({ combine: (all) => all[0] ?? noHost });
+
 /** Where renderers read settings from. */
 export const settingsReader = Facet.define<ReadSetting, ReadSetting>({ combine: (all) => all[0] ?? (() => undefined) });
 
@@ -30,6 +45,10 @@ function renderContext(view: EditorView): RenderContext {
     setting: (key) => view.state.facet(settingsReader)(key),
     renderMarkdown: (markdown, element) =>
       renderMarkdown(view.state, markdown, element, view.state.facet(renderers), context),
+    readFile: (src) => view.state.facet(embedHost).readFile(src),
+    openFile: (src) => view.state.facet(embedHost).openFile(src),
+    openNote: (src) => view.state.facet(embedHost).openNote(src),
+    layoutChanged: () => view.requestMeasure(),
     moveCursor(pos) {
       view.dispatch({ selection: { anchor: Math.min(pos, view.state.doc.length) }, scrollIntoView: true });
       view.focus();
@@ -55,6 +74,8 @@ class RenderedWidget extends WidgetType {
     const cleanup = safeRender(renderer, content, el, renderContext(view));
     if (cleanup) cleanups.set(el, cleanup);
     el.addEventListener('mousedown', (event) => {
+      // Buttons, players and fields inside a rendering work as usual.
+      if ((event.target as Element).closest('button, a, input, audio, video, select, textarea')) return;
       event.preventDefault();
       const anchor = Math.min(view.posAtDOM(el) + renderer.cursorOffset, view.state.doc.length);
       view.dispatch({ selection: { anchor } });

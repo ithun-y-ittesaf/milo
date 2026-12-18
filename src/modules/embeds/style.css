@@ -1,0 +1,36 @@
+.milo-embed { display: block; margin: 4px 2px 4px 6px; }
+span.milo-embed { display: inline-block; max-width: 100%; vertical-align: middle; }
+.milo-embed img { display: block; max-width: 100%; max-height: 70vh; border-radius: 6px; }
+.milo-embed audio { display: block; width: min(100%, 420px); }
+
+.milo-embed-card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  font: 13px/1.4 system-ui, sans-serif;
+}
+.milo-embed-card header { display: flex; gap: 8px; align-items: center; padding: 6px 8px 6px 12px; background: var(--wash); }
+.milo-embed-kind { color: var(--muted); font-size: 11px; font-weight: 600; }
+.milo-embed-name { flex: 1; overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+.milo-embed-open {
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.milo-embed-open:hover { border-color: var(--muted); }
+.milo-embed-body { max-height: 320px; overflow: auto; padding: 8px 14px; font: 15px/1.55 var(--font-text); }
+.milo-embed-body p { margin: 0 0 0.6em; }
+.milo-embed-body pre { margin: 0; font: 12.5px/1.5 ui-monospace, Menlo, monospace; white-space: pre; }
+.milo-embed-missing {
+  display: inline-block;
+  padding: 4px 10px;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font: 13px/1.4 system-ui, sans-serif;
+}
