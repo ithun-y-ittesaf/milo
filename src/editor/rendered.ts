@@ -2,11 +2,15 @@
 import { syntaxTree } from '@codemirror/language';
 import { EditorSelection, type EditorState, Facet, type Range, StateField } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view';
-import type { DocumentContext, DocumentNode, RenderContext, Renderer } from '../modules/api';
+import type { DocumentContext, DocumentNode, RenderContext, Renderer, SettingValue } from '../modules/api';
 import { renderMarkdown, safeContent, safeRender } from './markdown-dom';
 import { collectNodes, nodesIn } from './nodes';
 
 export const renderers = Facet.define<Renderer>();
+
+type ReadSetting = (key: string) => SettingValue | undefined;
+/** Where renderers read settings from. */
+export const settingsReader = Facet.define<ReadSetting, ReadSetting>({ combine: (all) => all[0] ?? (() => undefined) });
 
 export const touches = (state: EditorState, from: number, to: number) =>
   state.selection.ranges.some((r) => r.from <= to && r.to >= from);
@@ -23,6 +27,7 @@ interface Rendered {
 function renderContext(view: EditorView): RenderContext {
   const context: RenderContext = {
     nodes: (name) => nodesIn(view.state, name),
+    setting: (key) => view.state.facet(settingsReader)(key),
     renderMarkdown: (markdown, element) =>
       renderMarkdown(view.state, markdown, element, view.state.facet(renderers), context),
     moveCursor(pos) {

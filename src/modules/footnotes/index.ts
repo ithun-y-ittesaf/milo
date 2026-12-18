@@ -11,7 +11,7 @@ import { footnoteSyntax } from './syntax';
  * note's own text stays out of the way until you edit it.
  */
 export const footnotes: MiloModule = {
-  id: 'footnotes',
+  id: 'notes',
   name: 'Notes',
   syntax: [footnoteSyntax],
   renderers: [
@@ -38,6 +38,30 @@ export const footnotes: MiloModule = {
       },
       render: () => {},
     },
+  ],
+  settings: [
+    {
+      id: 'marker',
+      label: 'Marker',
+      type: 'choice',
+      default: 'number',
+      options: [
+        { value: 'number', label: '1 2 3' },
+        { value: 'icon', label: 'ⓘ' },
+        { value: 'dot', label: '•' },
+      ],
+    },
+    {
+      id: 'open',
+      label: 'Open note',
+      type: 'choice',
+      default: 'hover',
+      options: [
+        { value: 'hover', label: 'On hover' },
+        { value: 'click', label: 'On click' },
+      ],
+    },
+    { id: 'delay', label: 'Hover delay', type: 'number', default: 0, min: 0, max: 1000, step: 50, unit: 'ms' },
   ],
   keys: [
     { key: 'Mod-Alt-f', run: insertNote },

@@ -5,7 +5,25 @@ import './style.css';
 import { MiloDocument } from './document';
 import { livePreview } from './editor/live-preview';
 import { editorState, previewMode } from './editor/setup';
+import { builtinModules } from './modules';
+import { combine } from './modules/registry';
+import { createSettingsPanel } from './settings/panel';
+import { builtinPresets } from './settings/presets';
+import { applySettings, SettingsStore } from './settings/store';
+import { settingsReader } from './editor/rendered';
 import { loadPlatform } from './platform';
+
+function localStorageOrNull(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+const settings = new SettingsStore(combine(builtinModules).settings, builtinPresets, localStorageOrNull());
+applySettings(settings, document.documentElement);
+settings.subscribe(() => applySettings(settings, document.documentElement));
 
 const nameLabel = document.getElementById('name')!;
 const message = document.getElementById('message')!;
@@ -54,8 +72,10 @@ const extensions = [
       { key: 'Mod-s', run: () => perform('save') },
       { key: 'Mod-Shift-s', run: () => perform('save-as') },
       { key: 'Mod-/', run: toggleSource },
+      { key: 'Mod-,', run: () => (panel.open(), true) },
     ]),
   ),
+  settingsReader.of(settings.get),
   EditorView.updateListener.of((update) => {
     if (update.docChanged) refresh();
   }),
@@ -66,6 +86,9 @@ const view = new EditorView({
   parent: document.getElementById('editor')!,
 });
 view.focus();
+
+const panel = createSettingsPanel(settings, () => view.focus());
+document.getElementById('customize')!.addEventListener('click', () => panel.open());
 
 let title = '';
 let platform: Awaited<ReturnType<typeof loadPlatform>> | undefined;
@@ -95,6 +118,7 @@ platform.guardClose(() => file!.dirty);
 platform.onMenu((id) => {
   if (id === 'undo') undo(view);
   else if (id === 'redo') redo(view);
+  else if (id === 'settings') panel.open();
   else perform(id);
 });
 refresh();
