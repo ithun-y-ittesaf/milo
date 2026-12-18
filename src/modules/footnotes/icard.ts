@@ -3,11 +3,12 @@ import { findByLabel, noteText } from './notes';
 
 const CLOSE_DELAY = 200;
 
-/** The "i" that stands for a footnote, and the card it opens on hover. */
-export function renderICard(label: string, icon: HTMLElement, context: RenderContext): () => void {
+/** The superscript number that stands for a footnote, and the card it opens on hover. */
+export function renderICard(content: string, icon: HTMLElement, context: RenderContext): () => void {
+  const [number, label] = content.split(' ');
   icon.className = 'milo-note';
-  icon.textContent = 'i';
-  icon.setAttribute('aria-label', 'Note');
+  icon.textContent = number;
+  icon.setAttribute('aria-label', `Note ${number}`);
 
   let card: HTMLElement | null = null;
   let stopContent: (() => void) | null = null;
