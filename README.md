@@ -21,6 +21,16 @@ core works, and extensions, annotations and embeds are still to come.
 - Features built as modules: appearance, math, notes and embeds so far.
 - Plain `.md` files. Lines you did not edit keep their exact bytes.
 
+## Install
+
+Download the installer for your system from the Releases page.
+
+- **macOS:** open the `.dmg` and drag Milo to Applications. Milo is not yet
+  signed, so the first time, right-click it and choose **Open**.
+- **Windows:** run the `.msi` or `-setup.exe`. If Windows warns that the app is
+  unrecognized, choose **More info**, then **Run anyway**.
+- **Linux:** use the `.AppImage`, `.deb` or `.rpm`.
+
 ## Shortcuts
 
 | Action | Keys (⌘ on macOS, Ctrl elsewhere) |
@@ -61,51 +71,13 @@ npm run tauri build    # installable app
 
 ## Writing a module
 
-A module can add Markdown syntax, draw it, and bind keys. It imports only from
-`src/modules/api.ts`. This one shows `++Ctrl++` as a key cap:
+Every feature is a module that adds syntax, renderers, shortcuts or settings
+through one small API. Start with [docs/extensions.md](docs/extensions.md).
 
-```ts
-import type { MiloModule } from '../api';
+## Contributing
 
-export const kbd: MiloModule = {
-  id: 'kbd',
-  name: 'Keyboard keys',
-  syntax: [
-    {
-      defineNodes: ['Kbd'],
-      parseInline: [
-        {
-          name: 'Kbd',
-          parse(cx, next, pos) {
-            if (next !== 43 || cx.char(pos + 1) !== 43) return -1; // "++"
-            const length = cx.slice(pos + 2, cx.end).indexOf('++');
-            return length < 1 ? -1 : cx.addElement(cx.elt('Kbd', pos, pos + length + 4));
-          },
-        },
-      ],
-    },
-  ],
-  renderers: [
-    {
-      node: 'Kbd',
-      display: 'inline',
-      cursorOffset: 2,
-      content: (source) => source.slice(2, -2),
-      render(key, element) {
-        element.append(Object.assign(document.createElement('kbd'), { textContent: key }));
-      },
-    },
-  ],
-};
-```
-
-Save it as `src/modules/kbd/index.ts` and add it to the list in
-`src/modules/index.ts`. A module can also list `settings` (choices, colors, numbers). They appear in
-the Customize panel automatically, and their values are available to CSS as
-`data-<module>-<id>` attributes and `--<module>-<id>` variables.
-
-Modules are compiled into the app; loading third-party
-modules while it runs is not supported yet.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems as described
+in [SECURITY.md](SECURITY.md).
 
 ## Roadmap
 
@@ -114,7 +86,7 @@ modules while it runs is not supported yet.
 3. Notes as footnotes with an i-card (done, first pass)
 4. Visual customization (done, first pass)
 5. Embeds: images, code, linked documents, PDFs (done, first pass)
-6. Public release
+6. Public release (in progress)
 
 ## License
 

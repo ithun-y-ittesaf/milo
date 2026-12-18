@@ -5,6 +5,7 @@ import { findRendered } from '../src/editor/rendered';
 import { editorState } from '../src/editor/setup';
 import { builtinModules } from '../src/modules';
 import type { MiloModule } from '../src/modules/api';
+import { kbd } from '../src/modules/_example';
 import { combine } from '../src/modules/registry';
 
 function drawn(doc: string, modules?: readonly MiloModule[]) {
@@ -14,31 +15,8 @@ function drawn(doc: string, modules?: readonly MiloModule[]) {
   return findRendered(state.update({}).state).map((r) => `${r.renderer.node}:${r.content}`);
 }
 
-/** The example in the README, kept here so it keeps working. */
-function readmeExample(): MiloModule {
-  return {
-    id: 'kbd',
-    name: 'Keyboard keys',
-    syntax: [
-      {
-        defineNodes: ['Kbd'],
-        parseInline: [
-          {
-            name: 'Kbd',
-            parse(cx, next, pos) {
-              if (next !== 43 || cx.char(pos + 1) !== 43) return -1;
-              const length = cx.slice(pos + 2, cx.end).indexOf('++');
-              return length < 1 ? -1 : cx.addElement(cx.elt('Kbd', pos, pos + length + 4));
-            },
-          },
-        ],
-      },
-    ],
-    renderers: [
-      { node: 'Kbd', display: 'inline', cursorOffset: 2, content: (s) => s.slice(2, -2), render: () => {} },
-    ],
-  };
-}
+/** The template module, a fresh copy each time. */
+const readmeExample = (): MiloModule => ({ ...kbd, renderers: kbd.renderers!.map((r) => ({ ...r })) });
 
 describe('modules', () => {
   it('math is only there when its module is', () => {
@@ -68,6 +46,12 @@ describe('modules', () => {
   it('rejects clashes', () => {
     expect(() => combine([readmeExample(), readmeExample()])).toThrow('kbd');
     expect(() => combine([readmeExample(), { ...readmeExample(), id: 'other' }])).toThrow('Kbd');
+  });
+
+  it('the extension guide shows the template exactly', () => {
+    const guide = readFileSync(new URL('../docs/extensions.md', import.meta.url), 'utf8');
+    const template = readFileSync(new URL('../src/modules/_example/index.ts', import.meta.url), 'utf8');
+    expect(guide).toContain(template.trim());
   });
 
   it('keeps each module away from the editor internals', () => {
