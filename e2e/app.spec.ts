@@ -89,6 +89,7 @@ test('notes show as an i-card on hover and stay out of the text', async ({ page 
   await openFile(page, 'Euler[^e] wrote this.\n\n[^e]: Leonhard **Euler**, see $e^{i\\pi}$.\n');
   const content = page.locator('.cm-content');
   await expect(content).not.toContainText('Leonhard');
+  await expect(page.locator('.milo-note')).toHaveText('1');
   await page.locator('.milo-note').hover();
   const card = page.locator('.milo-icard');
   await expect(card).toContainText('Leonhard Euler');

@@ -34,7 +34,7 @@ function run(command: StateCommand, doc: string, cursor: number) {
 describe('footnote syntax', () => {
   it('finds references and their notes', () => {
     expect(drawn('Word[^1] and $x$.\n\n[^1]: The note, with $y$.')).toEqual([
-      'FootnoteReference:1',
+      'FootnoteReference:1 1',
       'InlineMath:x',
       'FootnoteDefinition:1',
       'InlineMath:y',
@@ -47,7 +47,15 @@ describe('footnote syntax', () => {
   });
 
   it('matches labels regardless of case', () => {
-    expect(drawn('a[^Note]\n\n[^note]: n')).toEqual(['FootnoteReference:note', 'FootnoteDefinition:note']);
+    expect(drawn('a[^Note]\n\n[^note]: n')).toEqual(['FootnoteReference:1 note', 'FootnoteDefinition:note']);
+  });
+
+  it('numbers notes in reading order, reusing the number for a repeat', () => {
+    expect(drawn('a[^b] c[^a] d[^b]\n\n[^a]: x\n[^b]: y').filter((d) => d.startsWith('FootnoteReference'))).toEqual([
+      'FootnoteReference:1 b',
+      'FootnoteReference:2 a',
+      'FootnoteReference:1 b',
+    ]);
   });
 
   it('is not mistaken for a link', () => {

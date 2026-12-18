@@ -1,18 +1,15 @@
 .milo-note {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.45em;
-  height: 1.45em;
-  margin: 0 2px 0 3px;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
+  padding: 0 2px;
   color: var(--accent);
-  font: italic 700 0.66em/1 Georgia, serif;
-  vertical-align: 0.3em;
+  font-size: 0.66em;
+  font-weight: 600;
+  font-variant-numeric: lining-nums;
+  line-height: 0;
+  vertical-align: super;
   cursor: help;
   user-select: none;
 }
+.milo-note:hover { text-decoration: underline; text-underline-offset: 2px; }
 .milo-icard {
   position: fixed;
   z-index: 10;

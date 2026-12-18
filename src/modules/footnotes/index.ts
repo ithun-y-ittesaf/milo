@@ -1,12 +1,13 @@
 import type { MiloModule } from '../api';
 import { renderICard } from './icard';
-import { backToText, findByLabel, insertNote, labelOf } from './notes';
+import { backToText, findByLabel, insertNote, labelOf, numberOf } from './notes';
 import './style.css';
 import { footnoteSyntax } from './syntax';
 
 /**
  * Notes attached to words, stored as standard Markdown footnotes so other apps
- * show them too. In Milo a note is an "i" that opens a card on hover, and the
+ * show them too. In Milo a note is a superscript number, counted in reading
+ * order, that opens a card on hover, and the
  * note's own text stays out of the way until you edit it.
  */
 export const footnotes: MiloModule = {
@@ -20,7 +21,9 @@ export const footnotes: MiloModule = {
       cursorOffset: 2,
       content(source, context) {
         const label = labelOf(source);
-        return findByLabel(context.nodes('FootnoteDefinition'), label) ? label : null;
+        if (!findByLabel(context.nodes('FootnoteDefinition'), label)) return null;
+        // The number is part of the content, so it redraws when notes are reordered.
+        return `${numberOf(label, context.nodes('FootnoteReference'))} ${label}`;
       },
       render: renderICard,
     },
