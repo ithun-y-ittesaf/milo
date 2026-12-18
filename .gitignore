@@ -9,4 +9,9 @@ playwright-report/
 # Notes, memory and skills stay on this machine. The README is the one exception.
 *.md
 !README.md
+!CONTRIBUTING.md
+!CHANGELOG.md
+!SECURITY.md
+!docs/**/*.md
+!.github/**/*.md
 .claude/

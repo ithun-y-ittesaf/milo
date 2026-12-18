@@ -16,6 +16,11 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "category": "Productivity",
+    "publisher": "Milo contributors",
+    "copyright": "© 2026 Milo contributors. MIT License.",
+    "shortDescription": "A Markdown and LaTeX editor for notes",
+    "longDescription": "Simple enough to just write. Flexible enough to become your own.",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
   }
 }
