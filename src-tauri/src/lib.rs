@@ -19,6 +19,26 @@ fn write_document(
     })
 }
 
+#[tauri::command]
+fn resolve_embed(document: Option<PathBuf>, src: String) -> Result<PathBuf, String> {
+    file::resolve_embed(document.as_deref(), &src)
+}
+
+#[tauri::command]
+fn read_embed(document: Option<PathBuf>, src: String) -> Result<tauri::ipc::Response, String> {
+    file::read_embed(document.as_deref(), &src).map(tauri::ipc::Response::new)
+}
+
+/// Opens an embedded file in its default app. Only embeddable kinds get here.
+#[tauri::command]
+fn open_embed(app: tauri::AppHandle, document: Option<PathBuf>, src: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let path = file::resolve_embed(document.as_deref(), &src)?;
+    app.opener()
+        .open_path(path.to_string_lossy(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
 /// The stock macOS "Quit" item ends the process without telling the window,
 /// which would lose unsaved text. This menu closes the window instead.
 #[cfg(target_os = "macos")]
@@ -79,7 +99,14 @@ fn menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> 
 pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![read_document, write_document]);
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+            read_document,
+            write_document,
+            resolve_embed,
+            read_embed,
+            open_embed
+        ]);
 
     #[cfg(target_os = "macos")]
     let builder = builder.menu(menu).on_menu_event(|app, event| {

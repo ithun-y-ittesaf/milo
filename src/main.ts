@@ -10,7 +10,7 @@ import { combine } from './modules/registry';
 import { createSettingsPanel } from './settings/panel';
 import { builtinPresets } from './settings/presets';
 import { applySettings, SettingsStore } from './settings/store';
-import { settingsReader } from './editor/rendered';
+import { embedHost, type EmbedHost, settingsReader } from './editor/rendered';
 import { loadPlatform } from './platform';
 
 function localStorageOrNull(): Storage | null {
@@ -42,10 +42,16 @@ const actions: Record<string, () => unknown> = {
 
 /** One file operation at a time, with failures shown to the user. */
 function perform(id: string): boolean {
-  if (!file || busy || !(id in actions)) return true;
+  if (file && id in actions) attempt(actions[id]);
+  return true;
+}
+
+function attempt(task: () => unknown) {
+  if (busy) return;
   busy = true;
   message.textContent = '';
-  Promise.resolve(actions[id]())
+  Promise.resolve()
+    .then(task)
     .catch((error) => {
       message.textContent = error instanceof Error ? error.message : String(error);
     })
@@ -64,6 +70,30 @@ function toggleSource(): boolean {
   return true;
 }
 
+/** Embedded files, kept for the open note so redrawing does not read them again. */
+const embedCache = new Map<string, Promise<Blob>>();
+const host: EmbedHost = {
+  readFile(src) {
+    if (!platform) return Promise.reject(new Error('Still starting.'));
+    const document = file?.path ?? null;
+    const key = `${document}\0${src}`;
+    let blob = embedCache.get(key);
+    if (!blob) {
+      blob = platform.readEmbed(document, src);
+      embedCache.set(key, blob);
+      blob.catch(() => embedCache.delete(key));
+      if (embedCache.size > 100) embedCache.delete(embedCache.keys().next().value!);
+    }
+    return blob;
+  },
+  openFile(src) {
+    attempt(() => platform?.openEmbed(file?.path ?? null, src));
+  },
+  openNote(src) {
+    attempt(async () => file?.openPath(await platform!.resolveEmbed(file.path, src)));
+  },
+};
+
 const extensions = [
   Prec.high(
     keymap.of([
@@ -76,6 +106,7 @@ const extensions = [
     ]),
   ),
   settingsReader.of(settings.get),
+  embedHost.of(host),
   EditorView.updateListener.of((update) => {
     if (update.docChanged) refresh();
   }),
@@ -109,7 +140,10 @@ platform = await loadPlatform();
 file = new MiloDocument(
   {
     state: () => view.state,
-    load: (text) => view.setState(editorState(text, preview, extensions)),
+    load: (text) => {
+      embedCache.clear();
+      view.setState(editorState(text, preview, extensions));
+    },
   },
   platform,
 );

@@ -66,6 +66,55 @@ fn write_via(temp: &Path, target: &Path, bytes: &[u8]) -> std::io::Result<()> {
     fs::rename(temp, target)
 }
 
+/// Kinds of file a note may embed. Anything else is refused, so a note cannot
+/// make Milo read arbitrary files.
+const EMBEDDABLE: &[&str] = &[
+    "png", "jpg", "jpeg", "gif", "webp", "avif", "bmp", "svg", "pdf", "mp3", "m4a", "wav", "ogg",
+    "flac", "aac", "md", "markdown", "txt", "js", "ts", "jsx", "tsx", "py", "rs", "go", "java",
+    "c", "h", "cpp", "hpp", "rb", "sh", "json", "yaml", "yml", "toml", "css", "html", "sql",
+    "swift", "kt", "lua", "r", "jl", "tex", "csv",
+];
+
+const MAX_EMBED: u64 = 50 * 1024 * 1024;
+
+/// Finds a file a note embeds: relative to the note's folder, or absolute.
+pub fn resolve_embed(document: Option<&Path>, src: &str) -> Result<PathBuf, String> {
+    let wanted = Path::new(src);
+    let path = if wanted.is_absolute() {
+        wanted.to_path_buf()
+    } else {
+        document
+            .and_then(Path::parent)
+            .ok_or("Save this note first, so Milo knows where to look for files next to it.")?
+            .join(wanted)
+    };
+    let extension = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+    if !EMBEDDABLE.contains(&extension.as_str()) {
+        return Err(if extension.is_empty() {
+            format!("Milo cannot embed {src}: it has no file extension.")
+        } else {
+            format!("Milo does not embed .{extension} files.")
+        });
+    }
+    let path = fs::canonicalize(&path).map_err(|_| format!("Can't find {src}."))?;
+    if !path.is_file() {
+        return Err(format!("Can't find {src}."));
+    }
+    Ok(path)
+}
+
+pub fn read_embed(document: Option<&Path>, src: &str) -> Result<Vec<u8>, String> {
+    let path = resolve_embed(document, src)?;
+    if fs::metadata(&path).map_err(|e| e.to_string())?.len() > MAX_EMBED {
+        return Err(format!("{src} is over 50 MB, too large to embed."));
+    }
+    fs::read(path).map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -105,6 +154,34 @@ mod tests {
         let path = dir("utf8").join("a.md");
         fs::write(&path, [0xff, 0xfe, 0x00]).unwrap();
         assert!(read(&path).is_err());
+    }
+
+    #[test]
+    fn resolves_embeds_next_to_the_note() {
+        let dir = dir("embed");
+        fs::create_dir_all(dir.join("img")).unwrap();
+        fs::write(dir.join("img/a.png"), [1, 2, 3]).unwrap();
+        fs::write(dir.join("secret.key"), "x").unwrap();
+        let note = dir.join("note.md");
+
+        assert_eq!(read_embed(Some(&note), "img/a.png").unwrap(), [1, 2, 3]);
+        let absolute = dir.join("img/a.png");
+        assert_eq!(
+            read_embed(None, absolute.to_str().unwrap()).unwrap(),
+            [1, 2, 3]
+        );
+        assert!(resolve_embed(None, "img/a.png")
+            .unwrap_err()
+            .contains("Save"));
+        assert!(resolve_embed(Some(&note), "missing.png")
+            .unwrap_err()
+            .contains("Can't find"));
+        assert!(resolve_embed(Some(&note), "secret.key")
+            .unwrap_err()
+            .contains(".key"));
+        assert!(resolve_embed(Some(&note), "img")
+            .unwrap_err()
+            .contains("extension"));
     }
 
     #[cfg(unix)]

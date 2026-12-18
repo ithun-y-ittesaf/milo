@@ -70,9 +70,9 @@ export function renderMarkdown(
       const content = safeContent(renderer, markdown.slice(node.from, node.to), context);
       if (content !== null) {
         const el = document.createElement(renderer.display === 'inline' ? 'span' : 'div');
+        parent.append(el);
         const cleanup = safeRender(renderer, content, el, context);
         if (cleanup) cleanups.push(cleanup);
-        parent.append(el);
         return;
       }
     }

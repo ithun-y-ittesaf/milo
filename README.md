@@ -14,7 +14,11 @@ core works, and extensions, annotations and embeds are still to come.
   footnote, so GitHub and other editors show it too.
 - Customize (⌘,): theme, accent color, font, text size, line width and
   spacing, how notes look and open, and saved looks. Changes apply live.
-- Features built as modules: appearance, math and notes so far.
+- Embeds with Markdown's image syntax, `![caption](file)`, relative to the note:
+  images, audio, other notes (shown inline, with Open), code files, and PDFs
+  (a card that opens them in your PDF app). Web images load from the web.
+- Highlighted code in fenced blocks.
+- Features built as modules: appearance, math, notes and embeds so far.
 - Plain `.md` files. Lines you did not edit keep their exact bytes.
 
 ## Shortcuts
@@ -109,7 +113,7 @@ modules while it runs is not supported yet.
 2. Extension API, with math as the first module (done, first pass)
 3. Notes as footnotes with an i-card (done, first pass)
 4. Visual customization (done, first pass)
-5. Embeds: images, code, linked documents, PDFs
+5. Embeds: images, code, linked documents, PDFs (done, first pass)
 6. Public release
 
 ## License
