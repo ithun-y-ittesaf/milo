@@ -2,7 +2,8 @@ import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorSelection, EditorState, type StateCommand } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import { insertLink, toggleHeading, toggleWrap } from '../src/editor/commands';
-import { markdownSupport } from '../src/editor/setup';
+import { markdownWith } from '../src/editor/setup';
+import { mathSyntax } from '../src/modules/math/syntax';
 
 /** `|` marks the selection ends (or the cursor, when there is only one). */
 function apply(command: StateCommand, marked: string): string {
@@ -38,7 +39,7 @@ describe('formatting shortcuts', () => {
 });
 
 function nodes(doc: string): string[] {
-  const state = EditorState.create({ doc, extensions: [markdownSupport] });
+  const state = EditorState.create({ doc, extensions: [markdownWith([mathSyntax])] });
   const found: string[] = [];
   ensureSyntaxTree(state, doc.length, 5000)!.iterate({
     enter: ({ name, from, to }) => {

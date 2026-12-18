@@ -1,5 +1,5 @@
 import { syntaxTree } from '@codemirror/language';
-import { EditorSelection, Prec, StateField, type EditorState, type Extension, type Range } from '@codemirror/state';
+import { type EditorState, Prec, type Extension, type Range } from '@codemirror/state';
 import {
   Decoration,
   type DecorationSet,
@@ -9,39 +9,12 @@ import {
   type ViewUpdate,
   WidgetType,
 } from '@codemirror/view';
-import katex from 'katex';
+import { enterRendered, renderedField, touches } from './rendered';
 
 /*
  * The Markdown text is always the document. Everything here only changes how it
  * is drawn, and shows the source again wherever the cursor is.
  */
-
-class MathWidget extends WidgetType {
-  constructor(
-    readonly tex: string,
-    readonly display: boolean,
-  ) {
-    super();
-  }
-  eq(other: MathWidget) {
-    return other.tex === this.tex && other.display === this.display;
-  }
-  toDOM(view: EditorView) {
-    const el = document.createElement(this.display ? 'div' : 'span');
-    el.className = this.display ? 'cm-math-block' : 'cm-math';
-    katex.render(this.tex, el, { displayMode: this.display, throwOnError: false });
-    el.addEventListener('mousedown', (event) => {
-      event.preventDefault();
-      const pos = view.posAtDOM(el);
-      view.dispatch({ selection: { anchor: Math.min(pos + (this.display ? 2 : 1), view.state.doc.length) } });
-      view.focus();
-    });
-    return el;
-  }
-  ignoreEvent() {
-    return true;
-  }
-}
 
 class BulletWidget extends WidgetType {
   eq() {
@@ -94,9 +67,6 @@ class TaskWidget extends WidgetType {
 const hide = Decoration.replace({});
 const mark = (cls: string) => Decoration.mark({ class: cls });
 const line = (cls: string) => Decoration.line({ class: cls });
-
-const touches = (state: EditorState, from: number, to: number) =>
-  state.selection.ranges.some((r) => r.from <= to && r.to >= from);
 
 const onLines = (state: EditorState, from: number, to: number) =>
   touches(state, state.doc.lineAt(from).from, state.doc.lineAt(to).to);
@@ -188,93 +158,13 @@ const inlinePreview = ViewPlugin.fromClass(
   { decorations: (v) => v.decorations },
 );
 
-interface MathRange {
-  from: number;
-  to: number;
-  tex: string;
-  display: boolean;
-  /** Covers whole lines, so it can be replaced by a block. */
-  block: boolean;
-}
-
-function findMath(state: EditorState): MathRange[] {
-  const found: MathRange[] = [];
-  syntaxTree(state).iterate({
-    enter({ name, from, to, node }) {
-      if (name !== 'InlineMath' && name !== 'BlockMath') return;
-      const display = name === 'BlockMath';
-      const marks = display ? 2 : 1;
-      const source = state.sliceDoc(from, to);
-      if (source.length <= marks * 2 || !source.endsWith('$'.repeat(marks))) return;
-      let tex = source.slice(marks, -marks);
-      let quoted = false;
-      for (let p = node.parent; p; p = p.parent) quoted ||= p.name === 'Blockquote';
-      if (quoted) tex = tex.replace(/^[ \t]*>[ \t]?/gm, '');
-      const first = state.doc.lineAt(from);
-      const block = display && first.text.slice(0, from - first.from).trim() === '' && to === state.doc.lineAt(to).to;
-      found.push({ from: block ? first.from : from, to, tex, display, block });
-    },
-  });
-  return found;
-}
-
-interface MathState {
-  ranges: MathRange[];
-  decorations: DecorationSet;
-}
-
-function decorateMath(state: EditorState, ranges: MathRange[]): MathState {
-  const out: Range<Decoration>[] = [];
-  for (const m of ranges) {
-    const widget = new MathWidget(m.tex, m.display);
-    if (!touches(state, m.from, m.to)) {
-      // A view plugin or field may only replace across lines with a block.
-      const multiline = state.doc.lineAt(m.from).number !== state.doc.lineAt(m.to).number;
-      if (!multiline || m.block) out.push(Decoration.replace({ widget, block: m.block }).range(m.from, m.to));
-    } else if (m.block) {
-      // While editing block math, keep a rendered preview under the source.
-      out.push(Decoration.widget({ widget, block: true, side: 1 }).range(m.to));
-    }
-  }
-  return { ranges, decorations: Decoration.set(out, true) };
-}
-
-const mathField = StateField.define<MathState>({
-  create: (state) => decorateMath(state, findMath(state)),
-  update(value, tr) {
-    if (tr.docChanged || syntaxTree(tr.startState) !== syntaxTree(tr.state))
-      return decorateMath(tr.state, findMath(tr.state));
-    return tr.selection ? decorateMath(tr.state, value.ranges) : value;
-  },
-  provide: (field) => EditorView.decorations.from(field, (v) => v.decorations),
-});
-
-/** Arrow keys step into rendered block math instead of jumping over it. */
-function enterMath(direction: 1 | -1) {
-  return (view: EditorView) => {
-    const { state } = view;
-    const head = state.selection.main;
-    if (!head.empty) return false;
-    const current = state.doc.lineAt(head.head);
-    const target = current.number + direction;
-    if (target < 1 || target > state.doc.lines) return false;
-    const next = state.doc.line(target);
-    const math = state.field(mathField).ranges.find(
-      (m) => m.block && m.from <= next.from && m.to >= next.to && !touches(state, m.from, m.to),
-    );
-    if (!math) return false;
-    view.dispatch({ selection: EditorSelection.cursor(next.from), scrollIntoView: true });
-    return true;
-  };
-}
-
 export const livePreview: Extension = [
-  mathField,
+  renderedField,
   inlinePreview,
   Prec.high(
     keymap.of([
-      { key: 'ArrowDown', run: enterMath(1) },
-      { key: 'ArrowUp', run: enterMath(-1) },
+      { key: 'ArrowDown', run: enterRendered(1) },
+      { key: 'ArrowUp', run: enterRendered(-1) },
     ]),
   ),
 ];

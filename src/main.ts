@@ -1,7 +1,6 @@
 import { redo, undo } from '@codemirror/commands';
 import { EditorView, keymap } from '@codemirror/view';
 import { Prec } from '@codemirror/state';
-import 'katex/dist/katex.min.css';
 import './style.css';
 import { MiloDocument } from './document';
 import { livePreview } from './editor/live-preview';
