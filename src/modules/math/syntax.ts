@@ -1,4 +1,4 @@
-import type { MarkdownConfig } from '@lezer/markdown';
+import type { MarkdownConfig } from '../api';
 
 const DOLLAR = 36;
 const BACKSLASH = 92;

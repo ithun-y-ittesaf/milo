@@ -9,6 +9,7 @@ core works, and extensions, annotations and embeds are still to come.
 
 - Markdown with live preview. The source shows again wherever your cursor is.
 - Inline `$math$` and block `$$math$$`, rendered with KaTeX.
+- Features built as modules, starting with math.
 - Plain `.md` files. Lines you did not edit keep their exact bytes.
 
 ## Shortcuts
@@ -40,15 +41,60 @@ npm run tauri build    # installable app
 
 ## Layout
 
-- `src/editor/`: Markdown, math and live preview
+- `src/editor/`: Markdown and live preview
+- `src/modules/`: the module API and the built-in math module
 - `src/files/`: line endings and byte-order marks
 - `src/document.ts`: the open file and unsaved changes
 - `src-tauri/`: desktop shell and file writing
 
+## Writing a module
+
+A module can add Markdown syntax, draw it, and bind keys. It imports only from
+`src/modules/api.ts`. This one shows `++Ctrl++` as a key cap:
+
+```ts
+import type { MiloModule } from '../api';
+
+export const kbd: MiloModule = {
+  id: 'kbd',
+  name: 'Keyboard keys',
+  syntax: [
+    {
+      defineNodes: ['Kbd'],
+      parseInline: [
+        {
+          name: 'Kbd',
+          parse(cx, next, pos) {
+            if (next !== 43 || cx.char(pos + 1) !== 43) return -1; // "++"
+            const length = cx.slice(pos + 2, cx.end).indexOf('++');
+            return length < 1 ? -1 : cx.addElement(cx.elt('Kbd', pos, pos + length + 4));
+          },
+        },
+      ],
+    },
+  ],
+  renderers: [
+    {
+      node: 'Kbd',
+      display: 'inline',
+      cursorOffset: 2,
+      content: (source) => source.slice(2, -2),
+      render(key, element) {
+        element.append(Object.assign(document.createElement('kbd'), { textContent: key }));
+      },
+    },
+  ],
+};
+```
+
+Save it as `src/modules/kbd/index.ts` and add it to the list in
+`src/modules/index.ts`. Modules are compiled into the app; loading third-party
+modules while it runs is not supported yet.
+
 ## Roadmap
 
 1. Foundation and writing (done, first pass)
-2. Extension API, with math as the first module
+2. Extension API, with math as the first module (done, first pass)
 3. Annotations with your choice of display
 4. Visual customization
 5. Embeds: images, code, linked documents, PDFs
