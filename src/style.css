@@ -62,5 +62,3 @@ body {
 .cm-bullet { color: var(--muted); }
 .cm-task { accent-color: var(--accent); margin: 0 2px; }
 .cm-rule { display: inline-block; width: 100%; vertical-align: middle; border-top: 1px solid var(--line); }
-.cm-math-block { overflow-x: auto; padding: 4px 0; text-align: center; }
-.cm-math-block .katex-display { margin: 0.4em 0; }
