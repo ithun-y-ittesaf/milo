@@ -84,3 +84,32 @@ test('stays responsive in a 10,000 line document', async ({ page }) => {
   // Shared CI machines are slower and noisier.
   expect(median).toBeLessThan(process.env.CI ? 100 : 50);
 });
+
+test('notes show as an i-card on hover and stay out of the text', async ({ page }) => {
+  await openFile(page, 'Euler[^e] wrote this.\n\n[^e]: Leonhard **Euler**, see $e^{i\\pi}$.\n');
+  const content = page.locator('.cm-content');
+  await expect(content).not.toContainText('Leonhard');
+  await page.locator('.milo-note').hover();
+  const card = page.locator('.milo-icard');
+  await expect(card).toContainText('Leonhard Euler');
+  await expect(card.locator('strong')).toHaveText('Euler');
+  await expect(card.locator('.katex')).toHaveCount(1);
+
+  await card.getByText('Edit note').click();
+  await expect(card).toHaveCount(0);
+  await expect(content).toContainText('[^e]: Leonhard Euler');
+  await page.keyboard.press('Escape');
+  await expect(content).not.toContainText('Leonhard');
+});
+
+test('a new note is one shortcut away', async ({ page }) => {
+  await page.keyboard.type('Milo');
+  await page.keyboard.press(`${mod}+Alt+f`);
+  await page.keyboard.type('a note');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('End');
+  await page.keyboard.type(' writes.');
+  await expect(page.locator('.cm-content')).not.toContainText('a note');
+  await page.locator('.milo-note').hover();
+  await expect(page.locator('.milo-icard')).toContainText('a note');
+});

@@ -2,7 +2,9 @@
 import { syntaxTree } from '@codemirror/language';
 import { EditorSelection, type EditorState, Facet, type Range, StateField } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view';
-import type { Renderer } from '../modules/api';
+import type { DocumentContext, DocumentNode, RenderContext, Renderer } from '../modules/api';
+import { renderMarkdown, safeContent, safeRender } from './markdown-dom';
+import { collectNodes, nodesIn } from './nodes';
 
 export const renderers = Facet.define<Renderer>();
 
@@ -18,20 +20,23 @@ interface Rendered {
   block: boolean;
 }
 
-/** A broken module must not take the editor down with it. */
-function contentOf(renderer: Renderer, source: string): string | null {
-  try {
-    return renderer.content(source);
-  } catch (error) {
-    console.error(`Renderer for ${renderer.node} failed`, error);
-    return null;
-  }
+function renderContext(view: EditorView): RenderContext {
+  const context: RenderContext = {
+    nodes: (name) => nodesIn(view.state, name),
+    renderMarkdown: (markdown, element) =>
+      renderMarkdown(view.state, markdown, element, view.state.facet(renderers), context),
+    moveCursor(pos) {
+      view.dispatch({ selection: { anchor: Math.min(pos, view.state.doc.length) }, scrollIntoView: true });
+      view.focus();
+    },
+  };
+  return context;
 }
 
+const cleanups = new WeakMap<HTMLElement, () => void>();
+
 class RenderedWidget extends WidgetType {
-  constructor(
-    readonly item: Pick<Rendered, 'content' | 'renderer' | 'block'>,
-  ) {
+  constructor(readonly item: Pick<Rendered, 'content' | 'renderer' | 'block'>) {
     super();
   }
   eq(other: RenderedWidget) {
@@ -42,13 +47,8 @@ class RenderedWidget extends WidgetType {
   toDOM(view: EditorView) {
     const { content, renderer, block } = this.item;
     const el = document.createElement(block ? 'div' : 'span');
-    try {
-      renderer.render(content, el);
-    } catch (error) {
-      console.error(`Renderer for ${renderer.node} failed`, error);
-      el.textContent = content;
-      el.classList.add('cm-render-error');
-    }
+    const cleanup = safeRender(renderer, content, el, renderContext(view));
+    if (cleanup) cleanups.set(el, cleanup);
     el.addEventListener('mousedown', (event) => {
       event.preventDefault();
       const anchor = Math.min(view.posAtDOM(el) + renderer.cursorOffset, view.state.doc.length);
@@ -56,6 +56,9 @@ class RenderedWidget extends WidgetType {
       view.focus();
     });
     return el;
+  }
+  destroy(dom: HTMLElement) {
+    cleanups.get(dom)?.();
   }
   ignoreEvent() {
     return true;
@@ -66,7 +69,16 @@ export function findRendered(state: EditorState): Rendered[] {
   const byNode = new Map(state.facet(renderers).map((r) => [r.node, r]));
   const found: Rendered[] = [];
   if (!byNode.size) return found;
-  syntaxTree(state).iterate({
+  const tree = syntaxTree(state);
+  const index = new Map<string, DocumentNode[]>();
+  const context: DocumentContext = {
+    nodes(name) {
+      if (!index.has(name)) index.set(name, collectNodes(state, tree, name));
+      return index.get(name)!;
+    },
+  };
+
+  tree.iterate({
     enter({ name, from, to, node }) {
       const renderer = byNode.get(name);
       if (!renderer) return;
@@ -74,14 +86,23 @@ export function findRendered(state: EditorState): Rendered[] {
       let quoted = false;
       for (let p = node.parent; p; p = p.parent) quoted ||= p.name === 'Blockquote';
       if (quoted) source = source.replace(/\n[ \t]*>[ \t]?/g, '\n');
-      const content = contentOf(renderer, source);
+      const content = safeContent(renderer, source, context);
       if (content === null) return;
       const first = state.doc.lineAt(from);
       const block =
-        renderer.display === 'block' &&
+        renderer.display !== 'inline' &&
         first.text.slice(0, from - first.from).trim() === '' &&
         to === state.doc.lineAt(to).to;
-      found.push({ from: block ? first.from : from, to, content, renderer, block });
+      let start = block ? first.from : from;
+      // Hidden lines take the blank lines above them along, so no gap is left.
+      if (block && renderer.display === 'hidden') {
+        while (start > 0) {
+          const above = state.doc.lineAt(start - 1);
+          if (above.text.trim() !== '') break;
+          start = above.from;
+        }
+      }
+      found.push({ from: start, to, content, renderer, block });
     },
   });
   return found;
@@ -94,16 +115,22 @@ interface RenderedState {
 
 function decorate(state: EditorState, ranges: Rendered[]): RenderedState {
   const out: Range<Decoration>[] = [];
+  let coveredUntil = -1;
   for (const item of ranges) {
-    const widget = new RenderedWidget(item);
+    // Nodes inside one that is already drawn or hidden are skipped.
+    if (item.from < coveredUntil) continue;
+    const hidden = item.renderer.display === 'hidden';
     if (!touches(state, item.from, item.to)) {
       // Only a block may replace across lines.
       const multiline = state.doc.lineAt(item.from).number !== state.doc.lineAt(item.to).number;
-      if (!multiline || item.block)
-        out.push(Decoration.replace({ widget, block: item.block }).range(item.from, item.to));
-    } else if (item.block) {
+      if (hidden && !item.block) continue;
+      if (multiline && !item.block) continue;
+      const widget = hidden ? undefined : new RenderedWidget(item);
+      out.push(Decoration.replace({ widget, block: item.block }).range(item.from, item.to));
+      coveredUntil = item.to;
+    } else if (item.block && !hidden) {
       // While editing a block, keep a rendered preview under the source.
-      out.push(Decoration.widget({ widget, block: true, side: 1 }).range(item.to));
+      out.push(Decoration.widget({ widget: new RenderedWidget(item), block: true, side: 1 }).range(item.to));
     }
   }
   return { ranges, decorations: Decoration.set(out, true) };
@@ -119,7 +146,7 @@ export const renderedField = StateField.define<RenderedState>({
   provide: (field) => EditorView.decorations.from(field, (v) => v.decorations),
 });
 
-/** Arrow keys step into a rendered block instead of jumping over it. */
+/** Arrow keys step into a rendered or hidden block instead of jumping over it. */
 export function enterRendered(direction: 1 | -1) {
   return (view: EditorView) => {
     const { state } = view;

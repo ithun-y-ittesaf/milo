@@ -1,0 +1,39 @@
+.milo-note {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.45em;
+  height: 1.45em;
+  margin: 0 2px 0 3px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  color: var(--accent);
+  font: italic 700 0.66em/1 Georgia, serif;
+  vertical-align: 0.3em;
+  cursor: help;
+  user-select: none;
+}
+.milo-icard {
+  position: fixed;
+  z-index: 10;
+  max-width: min(22rem, calc(100vw - 16px));
+  padding: 10px 12px 8px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
+  font: 15px/1.5 'Iowan Old Style', Palatino, Georgia, serif;
+}
+.milo-icard-body p { margin: 0 0 0.5em; }
+.milo-icard-body code { font: 0.88em ui-monospace, Menlo, monospace; background: var(--wash); }
+.milo-icard-body .cm-link { color: var(--accent); text-decoration: underline; }
+.milo-icard-edit {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 12px system-ui, sans-serif;
+  cursor: pointer;
+}
+.milo-icard-edit:hover { color: var(--accent); }

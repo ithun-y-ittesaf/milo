@@ -9,7 +9,10 @@ core works, and extensions, annotations and embeds are still to come.
 
 - Markdown with live preview. The source shows again wherever your cursor is.
 - Inline `$math$` and block `$$math$$`, rendered with KaTeX.
-- Features built as modules, starting with math.
+- Notes on any word: press ⌘⌥F, type the note, press Esc. In Milo it shows
+  as an "i" that opens a card on hover; the file stores a standard Markdown
+  footnote, so GitHub and other editors show it too.
+- Features built as modules: math and notes so far.
 - Plain `.md` files. Lines you did not edit keep their exact bytes.
 
 ## Shortcuts
@@ -19,6 +22,7 @@ core works, and extensions, annotations and embeds are still to come.
 | New, open, save, save as | ⌘N, ⌘O, ⌘S, ⌘⇧S |
 | Bold, italic, code, strikethrough | ⌘B, ⌘I, ⌘E, ⌘⇧X |
 | Math, link | ⌘⇧M, ⌘K |
+| Add a note, back to the text | ⌘⌥F, Esc |
 | Heading 1 to 6 | ⌘1 … ⌘6 |
 | Source view | ⌘/ |
 | Find | ⌘F |
@@ -42,7 +46,7 @@ npm run tauri build    # installable app
 ## Layout
 
 - `src/editor/`: Markdown and live preview
-- `src/modules/`: the module API and the built-in math module
+- `src/modules/`: the module API and the built-in math and notes modules
 - `src/files/`: line endings and byte-order marks
 - `src/document.ts`: the open file and unsaved changes
 - `src-tauri/`: desktop shell and file writing
@@ -95,7 +99,7 @@ modules while it runs is not supported yet.
 
 1. Foundation and writing (done, first pass)
 2. Extension API, with math as the first module (done, first pass)
-3. Annotations with your choice of display
+3. Notes as footnotes with an i-card (done, first pass)
 4. Visual customization
 5. Embeds: images, code, linked documents, PDFs
 6. Public release
