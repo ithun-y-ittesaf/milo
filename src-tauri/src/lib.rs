@@ -38,6 +38,8 @@ fn menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> 
                 &[
                     &Item::about(app, None, None)?,
                     &Item::separator(app)?,
+                    &entry("settings", "Customize…", "Cmd+,")?,
+                    &Item::separator(app)?,
                     &Item::hide(app, None)?,
                     &Item::hide_others(app, None)?,
                     &Item::separator(app)?,

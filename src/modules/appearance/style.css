@@ -1,0 +1,2 @@
+:root[data-appearance-font='sans'] { --font-text: system-ui, -apple-system, 'Helvetica Neue', sans-serif; }
+:root[data-appearance-font='mono'] { --font-text: ui-monospace, Menlo, monospace; }

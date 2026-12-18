@@ -22,7 +22,32 @@ export interface DocumentContext {
   nodes(name: string): DocumentNode[];
 }
 
+export type SettingValue = string | number;
+
+/**
+ * An option users can change in the Customize panel, without code. Each value
+ * is also set on the page as `data-<module>-<id>` and, for colors and numbers,
+ * as the CSS variable `--<module>-<id>`, so a module's CSS can follow it.
+ */
+export interface Setting {
+  id: string;
+  label: string;
+  type: 'choice' | 'color' | 'number';
+  default: SettingValue;
+  /** For "choice". */
+  options?: { value: string; label: string }[];
+  /** For "color": suggested colors. An empty value means the theme's own color. */
+  swatches?: string[];
+  /** For "number". */
+  min?: number;
+  max?: number;
+  step?: number;
+  unit?: string;
+}
+
 export interface RenderContext extends DocumentContext {
+  /** The current value of a setting, as "module.id". Read it when needed: it can change at any time. */
+  setting(key: string): SettingValue | undefined;
   /** Draws Markdown, with every module's renderers, into the element. Returns a cleanup. */
   renderMarkdown(markdown: string, element: HTMLElement): () => void;
   /** Moves the cursor, which shows the source there. */
@@ -57,4 +82,5 @@ export interface MiloModule {
   syntax?: MarkdownConfig[];
   renderers?: Renderer[];
   keys?: KeyBinding[];
+  settings?: Setting[];
 }
