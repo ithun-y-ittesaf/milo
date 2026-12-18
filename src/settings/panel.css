@@ -1,0 +1,64 @@
+.milo-settings {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(384px, 100vw);
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font: 13px/1.4 system-ui, sans-serif;
+  box-shadow: -8px 0 30px rgb(0 0 0 / 0.08);
+}
+.milo-settings::backdrop { background: transparent; }
+.milo-settings-body { height: 100%; overflow-y: auto; padding: 16px 20px 28px; }
+.milo-settings header { display: flex; align-items: center; justify-content: space-between; }
+.milo-settings h2 { margin: 0; font-size: 15px; }
+.milo-settings h3 { margin: 22px 0 8px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.milo-settings footer { margin-top: 28px; }
+
+.milo-button {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.milo-button:hover { border-color: var(--muted); }
+
+.milo-row { display: grid; grid-template-columns: 84px 1fr; gap: 10px; align-items: center; padding: 6px 0; }
+
+.milo-segmented { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 7px; background: var(--wash); justify-self: start; }
+.milo-segmented button { padding: 4px 10px; border: 0; border-radius: 5px; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.milo-segmented button[aria-checked='true'] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.1); }
+
+.milo-swatches { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.milo-swatch { flex: none; width: 20px; height: 20px; padding: 0; border: 2px solid var(--paper); border-radius: 50%; outline: 1px solid var(--line); cursor: pointer; }
+.milo-swatch[aria-checked='true'], .milo-swatch[data-checked] { outline: 2px solid var(--ink); }
+.milo-swatch-auto { width: auto; padding: 0 8px; border-radius: 11px; background: var(--wash); color: var(--muted); font: 12px system-ui, sans-serif; }
+.milo-swatch-custom {
+  position: relative;
+  background: conic-gradient(#d94c4c, #d9b84c, #5cb85c, #4ca6d9, #8a4fa0, #d94c4c);
+}
+.milo-swatch-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.milo-swatch-custom:has(input:focus-visible) { outline: 2px solid var(--accent); }
+
+.milo-range { display: flex; gap: 10px; align-items: center; }
+.milo-range input { flex: 1; accent-color: var(--accent); }
+.milo-range output { min-width: 50px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+
+.milo-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.milo-preset { display: inline-flex; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; }
+.milo-preset[data-current] { border-color: var(--accent); background: var(--wash); }
+.milo-preset button { padding: 4px 11px; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+.milo-preset .milo-preset-delete { padding: 4px 9px 4px 0; color: var(--muted); }
+.milo-save { display: flex; gap: 6px; margin-top: 12px; }
+.milo-save input { flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); font: inherit; }
+.milo-settings-error { margin: 6px 0 0; color: #b5523b; }
+.milo-settings-error:empty { display: none; }

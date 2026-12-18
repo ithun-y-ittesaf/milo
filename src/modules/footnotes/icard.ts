@@ -3,31 +3,44 @@ import { findByLabel, noteText } from './notes';
 
 const CLOSE_DELAY = 200;
 
-/** The superscript number that stands for a footnote, and the card it opens on hover. */
+/** The superscript number that stands for a footnote, and the card it opens. */
 export function renderICard(content: string, icon: HTMLElement, context: RenderContext): () => void {
   const [number, label] = content.split(' ');
   icon.className = 'milo-note';
-  icon.textContent = number;
   icon.setAttribute('aria-label', `Note ${number}`);
+  const digits = document.createElement('span');
+  digits.className = 'milo-note-number';
+  digits.textContent = number;
+  icon.append(digits);
 
   let card: HTMLElement | null = null;
   let stopContent: (() => void) | null = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let closeTimer: ReturnType<typeof setTimeout> | undefined;
+  let openTimer: ReturnType<typeof setTimeout> | undefined;
+  const byClick = () => context.setting('notes.open') === 'click';
 
+  const outside = (event: MouseEvent) => {
+    const target = event.target as Node;
+    if (!card?.contains(target) && !icon.contains(target)) close();
+  };
   const close = () => {
-    clearTimeout(timer);
+    clearTimeout(closeTimer);
+    clearTimeout(openTimer);
     stopContent?.();
     card?.remove();
     card = stopContent = null;
     document.removeEventListener('scroll', close, true);
+    document.removeEventListener('mousedown', outside, true);
   };
   const closeSoon = () => {
-    clearTimeout(timer);
-    timer = setTimeout(close, CLOSE_DELAY);
+    clearTimeout(openTimer);
+    if (byClick()) return;
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(close, CLOSE_DELAY);
   };
 
   const open = () => {
-    clearTimeout(timer);
+    clearTimeout(closeTimer);
     if (card || !icon.isConnected) return;
     const note = findByLabel(context.nodes('FootnoteDefinition'), label);
     if (!note) return;
@@ -48,16 +61,30 @@ export function renderICard(content: string, icon: HTMLElement, context: RenderC
       context.moveCursor(note.to);
     });
     card.append(body, edit);
-    card.addEventListener('mouseenter', () => clearTimeout(timer));
+    card.addEventListener('mouseenter', () => clearTimeout(closeTimer));
     card.addEventListener('mouseleave', closeSoon);
     document.body.append(card);
     place(card, icon.getBoundingClientRect());
     document.addEventListener('scroll', close, true);
+    document.addEventListener('mousedown', outside, true);
   };
 
-  icon.addEventListener('mouseenter', open);
+  icon.addEventListener('mouseenter', () => {
+    if (byClick()) return;
+    clearTimeout(closeTimer);
+    if (card) return;
+    clearTimeout(openTimer);
+    openTimer = setTimeout(open, Number(context.setting('notes.delay')) || 0);
+  });
   icon.addEventListener('mouseleave', closeSoon);
-  icon.addEventListener('mousedown', close);
+  icon.addEventListener('mousedown', (event) => {
+    if (!byClick()) return close();
+    // In click mode a click opens the card instead of showing the source.
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (card) close();
+    else open();
+  });
   return close;
 }
 

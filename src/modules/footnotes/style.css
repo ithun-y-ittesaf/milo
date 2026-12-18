@@ -10,6 +10,25 @@
   user-select: none;
 }
 .milo-note:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+/* Other marker styles, chosen in Customize. The number stays for screen readers via aria-label. */
+:root[data-notes-marker='icon'] .milo-note-number,
+:root[data-notes-marker='dot'] .milo-note-number { display: none; }
+:root[data-notes-marker='icon'] .milo-note { padding: 0 2px 0 3px; vertical-align: 0.3em; }
+:root[data-notes-marker='icon'] .milo-note:hover,
+:root[data-notes-marker='dot'] .milo-note:hover { text-decoration: none; }
+:root[data-notes-marker='icon'] .milo-note::after {
+  content: 'i';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.45em;
+  height: 1.45em;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font: italic 700 1em/1 Georgia, serif;
+}
+:root[data-notes-marker='dot'] .milo-note::after { content: '•'; font-size: 1.6em; }
 .milo-icard {
   position: fixed;
   z-index: 10;
@@ -20,7 +39,7 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
-  font: 15px/1.5 'Iowan Old Style', Palatino, Georgia, serif;
+  font: 15px/1.5 var(--font-text);
 }
 .milo-icard-body p { margin: 0 0 0.5em; }
 .milo-icard-body code { font: 0.88em ui-monospace, Menlo, monospace; background: var(--wash); }
