@@ -11,6 +11,17 @@ export function noteText(source: string): string {
   return [first.trim(), ...rest.map((line) => line.replace(/^(?: {1,4}|\t)/, ''))].join('\n').trim();
 }
 
+/** Notes are numbered in the order they are first referenced, as GitHub does. */
+export function numberOf(label: string, references: DocumentNode[]): number {
+  const seen: string[] = [];
+  for (const reference of references) {
+    const current = labelOf(reference.source);
+    if (!seen.includes(current)) seen.push(current);
+    if (current === label) return seen.length;
+  }
+  return seen.length + 1;
+}
+
 export const findByLabel = (nodes: DocumentNode[], label: string) => nodes.find((n) => labelOf(n.source) === label);
 
 /** Adds `[^n]` after the cursor and an empty note at the end, then puts the cursor in it. */

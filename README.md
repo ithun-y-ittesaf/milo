@@ -10,7 +10,7 @@ core works, and extensions, annotations and embeds are still to come.
 - Markdown with live preview. The source shows again wherever your cursor is.
 - Inline `$math$` and block `$$math$$`, rendered with KaTeX.
 - Notes on any word: press ⌘⌥F, type the note, press Esc. In Milo it shows
-  as an "i" that opens a card on hover; the file stores a standard Markdown
+  as a superscript number that opens a card on hover; the file stores a standard Markdown
   footnote, so GitHub and other editors show it too.
 - Features built as modules: math and notes so far.
 - Plain `.md` files. Lines you did not edit keep their exact bytes.
