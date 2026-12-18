@@ -16,6 +16,10 @@ function setup(contents = 'a\r\nb\r\n') {
       writes.push({ path, contents: text, expected });
       return 'saved';
     },
+    read: async () => contents,
+    readEmbed: async () => new Blob(),
+    resolveEmbed: async (_d, src) => src,
+    openEmbed: async () => {},
     confirm: async () => answers.shift() ?? false,
     setTitle: () => {},
     guardClose: () => {},

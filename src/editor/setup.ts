@@ -1,10 +1,11 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { syntaxHighlighting, HighlightStyle } from '@codemirror/language';
+import { languages } from '@codemirror/language-data';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
 import { Compartment, EditorState, type Extension, Prec } from '@codemirror/state';
 import { drawSelection, EditorView, keymap, placeholder } from '@codemirror/view';
-import { tags } from '@lezer/highlight';
+import { classHighlighter, tags } from '@lezer/highlight';
 import type { MarkdownConfig } from '@lezer/markdown';
 import { insertLink, toggleHeading, toggleWrap } from './commands';
 import { livePreview } from './live-preview';
@@ -19,7 +20,7 @@ const highlight = HighlightStyle.define([
   { tag: [tags.processingInstruction, tags.url, tags.meta], color: 'var(--muted)' },
 ]);
 
-export const markdownWith = (syntax: MarkdownConfig[]) => markdown({ base: markdownLanguage, extensions: syntax });
+export const markdownWith = (syntax: MarkdownConfig[]) => markdown({ base: markdownLanguage, extensions: syntax, codeLanguages: languages });
 
 const formatting = keymap.of([
   { key: 'Mod-b', run: toggleWrap('**') },
@@ -50,6 +51,7 @@ export function editorState(
       markdownWith(syntax),
       drawn.map((r) => renderers.of(r)),
       syntaxHighlighting(highlight),
+      syntaxHighlighting(classHighlighter),
       Prec.high([formatting, keymap.of(keys)]),
       keymap.of([indentWithTab, ...searchKeymap, ...historyKeymap, ...defaultKeymap]),
       previewMode.of(preview ? livePreview : []),

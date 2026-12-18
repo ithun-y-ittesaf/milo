@@ -46,10 +46,19 @@ export class MiloDocument {
   async open(): Promise<void> {
     if (!(await this.mayDiscard())) return;
     const file = await this.platform.open();
-    if (!file) return;
-    const { text, format } = decode(file.contents);
-    this.path = file.path;
-    this.onDisk = file.contents;
+    if (file) this.load(file.path, file.contents);
+  }
+
+  /** Opens a document at a known path, such as a linked note. */
+  async openPath(path: string): Promise<void> {
+    if (!(await this.mayDiscard())) return;
+    this.load(path, await this.platform.read(path));
+  }
+
+  private load(path: string, contents: string) {
+    const { text, format } = decode(contents);
+    this.path = path;
+    this.onDisk = contents;
     this.format = format;
     this.editor.load(text);
     this.saved = this.editor.state().doc;
