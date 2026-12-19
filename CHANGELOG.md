@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 (2026-12-19)
 
 - Notes are written in their Notecard, right where you are: ⌘⌥F, type, Enter, keep writing. Click a note in its Notecard to change it.
 - A note's number acts as one unit: arrows step over it and Backspace removes the note with its text.
