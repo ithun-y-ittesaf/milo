@@ -29,7 +29,7 @@
   font: italic 700 1em/1 Georgia, serif;
 }
 :root[data-notes-marker='dot'] .milo-note::after { content: '•'; font-size: 1.6em; }
-.milo-icard {
+.milo-notecard {
   position: fixed;
   z-index: 10;
   max-width: min(22rem, calc(100vw - 16px));
@@ -41,15 +41,24 @@
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
   font: 15px/1.5 var(--font-text);
 }
-.milo-icard-body p { margin: 0 0 0.5em; }
-.milo-icard-body code { font: 0.88em ui-monospace, Menlo, monospace; background: var(--wash); }
-.milo-icard-body .cm-link { color: var(--accent); text-decoration: underline; }
-.milo-icard-edit {
+.milo-notecard-body p { margin: 0 0 0.5em; }
+.milo-notecard-body code { font: 0.88em ui-monospace, Menlo, monospace; background: var(--wash); }
+.milo-notecard-body .cm-link { color: var(--accent); text-decoration: underline; }
+.milo-notecard-body { cursor: text; }
+.milo-notecard:has(.milo-notecard-input:focus) { border-color: var(--accent); }
+.milo-notecard-empty { color: var(--muted); }
+.milo-notecard-input {
+  display: block;
+  width: min(20rem, calc(100vw - 40px));
+  min-height: 1.5em;
+  margin: 0 0 2px;
   padding: 0;
+  overflow: hidden;
   border: 0;
+  outline: none;
+  resize: none;
   background: none;
-  color: var(--muted);
-  font: 12px system-ui, sans-serif;
-  cursor: pointer;
+  color: inherit;
+  font: inherit;
 }
-.milo-icard-edit:hover { color: var(--accent); }
+.milo-notecard-input::placeholder { color: var(--muted); }

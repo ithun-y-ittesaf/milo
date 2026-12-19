@@ -79,13 +79,13 @@ test('note markers and opening on click', async ({ page }) => {
 
   await note.hover();
   await page.waitForTimeout(300);
-  await expect(page.locator('.milo-icard')).toHaveCount(0);
+  await expect(page.locator('.milo-notecard')).toHaveCount(0);
   await note.click();
-  await expect(page.locator('.milo-icard')).toContainText('The note.');
+  await expect(page.locator('.milo-notecard')).toContainText('The note.');
   await expect(page.locator('.cm-content')).not.toContainText('[^1]');
   await page.mouse.move(5, 300);
   await page.waitForTimeout(300);
-  await expect(page.locator('.milo-icard')).toBeVisible();
+  await expect(page.locator('.milo-notecard')).toBeVisible();
   await page.mouse.click(5, 300);
-  await expect(page.locator('.milo-icard')).toHaveCount(0);
+  await expect(page.locator('.milo-notecard')).toHaveCount(0);
 });

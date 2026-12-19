@@ -3,7 +3,7 @@ import { EditorSelection, type EditorState, type StateCommand } from '@codemirro
 import { describe, expect, it } from 'vitest';
 import { findRendered } from '../src/editor/rendered';
 import { editorState } from '../src/editor/setup';
-import { backToText, insertNote, noteText } from '../src/modules/footnotes/notes';
+import { backToText, deleteNote, enterLeavesNote, formatNote, insertNote, noteText } from '../src/modules/footnotes/notes';
 
 function parsed(doc: string, cursor = 0): EditorState {
   const state = editorState(doc, true, []);
@@ -79,13 +79,33 @@ describe('hiding notes', () => {
 });
 
 describe('note commands', () => {
-  it('adds a numbered note and puts the cursor in it', () => {
-    expect(run(insertNote, 'Hello', 5).result).toBe('Hello[^1]\n\n[^1]: |');
-    expect(run(insertNote, 'A[^1] B\n\n[^1]: x\n', 7).result).toBe('A[^1] B[^2]\n\n[^1]: x\n\n[^2]: |');
+  it('adds a note and leaves the cursor after its marker', () => {
+    expect(run(insertNote, 'Hello', 5).result).toBe('Hello[^1]|\n\n[^1]: ');
+    expect(run(insertNote, 'A[^1] B\n\n[^1]: x\n', 7).result).toBe('A[^1] B[^2]|\n\n[^1]: x\n\n[^2]: ');
   });
 
-  it('goes back to the reference from inside its note', () => {
+  it('keeps notes at the end in the order their markers appear', () => {
+    expect(run(insertNote, 'A B[^1]\n\n[^1]: x', 1).result).toBe('A[^2]| B[^1]\n\n[^2]: \n\n[^1]: x');
+  });
+
+  it('goes back to the marker from inside a note', () => {
     expect(run(backToText, 'A[^1] B\n\n[^1]: note', 18).result).toBe('A[^1]| B\n\n[^1]: note');
     expect(run(backToText, 'A[^1] B\n\n[^1]: note', 3).handled).toBe(false);
+    expect(run(enterLeavesNote, 'A[^1] B\n\n[^1]: note', 19).result).toBe('A[^1]| B\n\n[^1]: note');
+    expect(run(enterLeavesNote, 'A[^1] B\n\n[^1]: note', 16).handled).toBe(false);
+  });
+
+  it('deletes a note whole, keeping text another marker still uses', () => {
+    expect(run(deleteNote('backward'), 'A[^1] B\n\n[^1]: note', 5).result).toBe('A| B');
+    expect(run(deleteNote('forward'), 'A[^1] B\n\n[^1]: note', 1).result).toBe('A| B');
+    expect(run(deleteNote('backward'), 'A[^1] B[^1]\n\n[^1]: n', 5).result).toBe('A| B[^1]\n\n[^1]: n');
+    expect(run(deleteNote('backward'), 'A[^1] B', 5).handled).toBe(false);
+  });
+
+  it('writes notes back with continuation lines indented', () => {
+    const written = formatNote('Ab', 'one\ntwo\n\nthree');
+    expect(written).toBe('[^Ab]: one\n    two\n\n    three');
+    expect(noteText(written)).toBe('one\ntwo\n\nthree');
+    expect(nodes(`x[^ab]\n\n${written}\n\nAfter`, 'FootnoteDefinition')).toEqual([written]);
   });
 });

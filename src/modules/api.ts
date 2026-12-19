@@ -20,6 +20,14 @@ export interface DocumentNode {
 export interface DocumentContext {
   /** Every node with this name in the document, in order. */
   nodes(name: string): DocumentNode[];
+  /** The document's text between two positions. */
+  slice(from: number, to: number): string;
+}
+
+export interface Change {
+  from: number;
+  to?: number;
+  insert?: string;
 }
 
 export type SettingValue = string | number;
@@ -52,6 +60,14 @@ export interface RenderContext extends DocumentContext {
   renderMarkdown(markdown: string, element: HTMLElement): () => void;
   /** Moves the cursor, which shows the source there. */
   moveCursor(pos: number): void;
+  /**
+   * Changes the document as one undoable step, in answer to something the user
+   * did, never while drawing. `cursor`, in positions from before the change,
+   * moves the cursor and focuses the editor.
+   */
+  edit(changes: Change[], cursor?: number): void;
+  /** Where this rendering starts in the document, or null outside the editor. */
+  position(): number | null;
   /** Reads a file the note embeds: a path relative to the note, or absolute. */
   readFile(src: string): Promise<Blob>;
   /** Opens an embedded file in its default app. */
@@ -76,6 +92,12 @@ export interface Renderer {
   content(source: string, context: DocumentContext): string | null;
   /** Where a click puts the cursor, counted from the start of the node. */
   cursorOffset: number;
+  /**
+   * Edited through its rendering rather than as text: the source never shows
+   * in the live view (use source view), arrow keys step over it, and deleting
+   * removes it whole. Clicks go to the rendering.
+   */
+  atomic?: boolean;
   /**
    * Fills the element. This is presentation only: the document is never changed.
    * May return a function that runs when the element is removed.

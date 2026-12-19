@@ -1,6 +1,6 @@
 /** Draws whatever the modules' renderers describe. Knows nothing about any one of them. */
 import { syntaxTree } from '@codemirror/language';
-import { EditorSelection, type EditorState, Facet, type Range, StateField } from '@codemirror/state';
+import { EditorSelection, type EditorState, Facet, type Range, RangeSet, RangeValue, StateField } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view';
 import type { DocumentContext, DocumentNode, RenderContext, Renderer, SettingValue } from '../modules/api';
 import { renderMarkdown, safeContent, safeRender } from './markdown-dom';
@@ -39,9 +39,28 @@ interface Rendered {
   block: boolean;
 }
 
-function renderContext(view: EditorView): RenderContext {
+function renderContext(view: EditorView, element?: HTMLElement): RenderContext {
   const context: RenderContext = {
     nodes: (name) => nodesIn(view.state, name),
+    slice: (from, to) => view.state.sliceDoc(Math.max(0, from), Math.min(to, view.state.doc.length)),
+    edit(changes, cursor) {
+      const set = view.state.changes(changes);
+      view.dispatch({
+        changes: set,
+        selection: cursor === undefined ? undefined : { anchor: set.mapPos(cursor, 1) },
+        scrollIntoView: cursor !== undefined,
+        userEvent: 'input',
+      });
+      if (cursor !== undefined) view.focus();
+    },
+    position() {
+      if (!element?.isConnected) return null;
+      try {
+        return view.posAtDOM(element);
+      } catch {
+        return null;
+      }
+    },
     setting: (key) => view.state.facet(settingsReader)(key),
     renderMarkdown: (markdown, element) =>
       renderMarkdown(view.state, markdown, element, view.state.facet(renderers), context),
@@ -71,11 +90,12 @@ class RenderedWidget extends WidgetType {
   toDOM(view: EditorView) {
     const { content, renderer, block } = this.item;
     const el = document.createElement(block ? 'div' : 'span');
-    const cleanup = safeRender(renderer, content, el, renderContext(view));
+    const cleanup = safeRender(renderer, content, el, renderContext(view, el));
     if (cleanup) cleanups.set(el, cleanup);
     el.addEventListener('mousedown', (event) => {
       // Buttons, players and fields inside a rendering work as usual.
       if ((event.target as Element).closest('button, a, input, audio, video, select, textarea')) return;
+      if (renderer.atomic) return;
       event.preventDefault();
       const anchor = Math.min(view.posAtDOM(el) + renderer.cursorOffset, view.state.doc.length);
       view.dispatch({ selection: { anchor } });
@@ -98,6 +118,7 @@ export function findRendered(state: EditorState): Rendered[] {
   const tree = syntaxTree(state);
   const index = new Map<string, DocumentNode[]>();
   const context: DocumentContext = {
+    slice: (from, to) => state.sliceDoc(Math.max(0, from), Math.min(to, state.doc.length)),
     nodes(name) {
       if (!index.has(name)) index.set(name, collectNodes(state, tree, name));
       return index.get(name)!;
@@ -105,7 +126,8 @@ export function findRendered(state: EditorState): Rendered[] {
   };
 
   tree.iterate({
-    enter({ name, from, to, node }) {
+    enter({ name, from, to: end, node }) {
+      let to = end;
       const renderer = byNode.get(name);
       if (!renderer) return;
       let source = state.sliceDoc(from, to);
@@ -115,10 +137,13 @@ export function findRendered(state: EditorState): Rendered[] {
       const content = safeContent(renderer, source, context);
       if (content === null) return;
       const first = state.doc.lineAt(from);
+      const last = state.doc.lineAt(to);
+      // Whole lines, give or take spaces at either end.
       const block =
         renderer.display !== 'inline' &&
         first.text.slice(0, from - first.from).trim() === '' &&
-        to === state.doc.lineAt(to).to;
+        last.text.slice(to - last.from).trim() === '';
+      if (block) to = last.to;
       let start = block ? first.from : from;
       // Hidden lines take the blank lines above them along, so no gap is left.
       if (block && renderer.display === 'hidden') {
@@ -134,32 +159,39 @@ export function findRendered(state: EditorState): Rendered[] {
   return found;
 }
 
+class Atom extends RangeValue {}
+const atom = new Atom();
+
 interface RenderedState {
   ranges: Rendered[];
   decorations: DecorationSet;
+  /** Renderings the cursor steps over and deletion removes whole. */
+  atoms: RangeSet<Atom>;
 }
 
 function decorate(state: EditorState, ranges: Rendered[]): RenderedState {
   const out: Range<Decoration>[] = [];
+  const atoms: Range<Atom>[] = [];
   let coveredUntil = -1;
   for (const item of ranges) {
     // Nodes inside one that is already drawn or hidden are skipped.
     if (item.from < coveredUntil) continue;
     const hidden = item.renderer.display === 'hidden';
-    if (!touches(state, item.from, item.to)) {
+    if (item.renderer.atomic || !touches(state, item.from, item.to)) {
       // Only a block may replace across lines.
       const multiline = state.doc.lineAt(item.from).number !== state.doc.lineAt(item.to).number;
       if (hidden && !item.block) continue;
       if (multiline && !item.block) continue;
       const widget = hidden ? undefined : new RenderedWidget(item);
       out.push(Decoration.replace({ widget, block: item.block }).range(item.from, item.to));
+      if (item.renderer.atomic) atoms.push(atom.range(item.from, item.to));
       coveredUntil = item.to;
     } else if (item.block && !hidden) {
       // While editing a block, keep a rendered preview under the source.
       out.push(Decoration.widget({ widget: new RenderedWidget(item), block: true, side: 1 }).range(item.to));
     }
   }
-  return { ranges, decorations: Decoration.set(out, true) };
+  return { ranges, decorations: Decoration.set(out, true), atoms: RangeSet.of(atoms, true) };
 }
 
 export const renderedField = StateField.define<RenderedState>({
@@ -169,7 +201,10 @@ export const renderedField = StateField.define<RenderedState>({
       return decorate(tr.state, findRendered(tr.state));
     return tr.selection ? decorate(tr.state, value.ranges) : value;
   },
-  provide: (field) => EditorView.decorations.from(field, (v) => v.decorations),
+  provide: (field) => [
+    EditorView.decorations.from(field, (v) => v.decorations),
+    EditorView.atomicRanges.of((view) => view.state.field(field).atoms),
+  ],
 });
 
 /** Arrow keys step into a rendered or hidden block instead of jumping over it. */
