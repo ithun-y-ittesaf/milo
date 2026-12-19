@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 (2026-12-19)
 
 - A note's text at the end of the file stays hidden while you write below your notes; the cursor steps around it. Customize → Note text → "Shown at the cursor" brings back the old behaviour.
 
