@@ -5,8 +5,8 @@ import { findRendered } from '../src/editor/rendered';
 import { editorState } from '../src/editor/setup';
 import { backToText, deleteNote, enterLeavesNote, formatNote, insertNote, noteText } from '../src/modules/footnotes/notes';
 
-function parsed(doc: string, cursor = 0): EditorState {
-  const state = editorState(doc, true, []);
+function parsed(doc: string, cursor = 0, live = true): EditorState {
+  const state = editorState(doc, live, []);
   ensureSyntaxTree(state, doc.length, 5000);
   return state.update({ selection: EditorSelection.cursor(cursor) }).state;
 }
@@ -23,8 +23,9 @@ function nodes(doc: string, name: string): string[] {
   return out;
 }
 
-function run(command: StateCommand, doc: string, cursor: number) {
-  let state = parsed(doc, cursor);
+/** Runs a command in the live view, or in source view, where the note's text can be reached. */
+function run(command: StateCommand, doc: string, cursor: number, live = true) {
+  let state = parsed(doc, cursor, live);
   const handled = command({ state, dispatch: (tr) => (state = tr.state) });
   const text = state.doc.toString();
   const at = state.selection.main.head;
@@ -89,10 +90,10 @@ describe('note commands', () => {
   });
 
   it('goes back to the marker from inside a note', () => {
-    expect(run(backToText, 'A[^1] B\n\n[^1]: note', 18).result).toBe('A[^1]| B\n\n[^1]: note');
-    expect(run(backToText, 'A[^1] B\n\n[^1]: note', 3).handled).toBe(false);
-    expect(run(enterLeavesNote, 'A[^1] B\n\n[^1]: note', 19).result).toBe('A[^1]| B\n\n[^1]: note');
-    expect(run(enterLeavesNote, 'A[^1] B\n\n[^1]: note', 16).handled).toBe(false);
+    expect(run(backToText, 'A[^1] B\n\n[^1]: note', 18, false).result).toBe('A[^1]| B\n\n[^1]: note');
+    expect(run(backToText, 'A[^1] B\n\n[^1]: note', 3, false).handled).toBe(false);
+    expect(run(enterLeavesNote, 'A[^1] B\n\n[^1]: note', 19, false).result).toBe('A[^1]| B\n\n[^1]: note');
+    expect(run(enterLeavesNote, 'A[^1] B\n\n[^1]: note', 16, false).handled).toBe(false);
   });
 
   it('deletes a note whole, keeping text another marker still uses', () => {
@@ -100,6 +101,13 @@ describe('note commands', () => {
     expect(run(deleteNote('forward'), 'A[^1] B\n\n[^1]: note', 1).result).toBe('A| B');
     expect(run(deleteNote('backward'), 'A[^1] B[^1]\n\n[^1]: n', 5).result).toBe('A| B[^1]\n\n[^1]: n');
     expect(run(deleteNote('backward'), 'A[^1] B', 5).handled).toBe(false);
+  });
+
+  it('keeps the cursor off hidden note text, stepping past it, but not in source view', () => {
+    const doc = 'A[^1] B\n\n[^1]: note';
+    expect(run(() => false, doc, 18).result).toBe('A[^1] B|\n\n[^1]: note');
+    expect(run(() => false, doc + '\n\nAfter', 18).result).toBe('A[^1] B\n\n[^1]: note\n\n|After');
+    expect(run(() => false, doc, 18, false).result).toBe('A[^1] B\n\n[^1]: not|e');
   });
 
   it('writes notes back with continuation lines indented', () => {

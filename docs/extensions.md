@@ -101,6 +101,7 @@ interface Renderer {
   content(source: string, context: DocumentContext): string | null;
   cursorOffset: number;
   atomic?: boolean;
+  keepHidden?(setting): boolean;
   render(content: string, element: HTMLElement, context: RenderContext): void | (() => void);
 }
 ```
@@ -120,6 +121,9 @@ interface Renderer {
 - `atomic`: edited through the rendering, not as text. The source never
   shows in the live view, arrow keys step over it, deleting removes it whole,
   and clicks go to your rendering. Notes use this.
+- `keepHidden`: for `hidden` blocks. Return true to keep the source hidden
+  even where the cursor goes: the cursor steps around it and typing never runs
+  into it. It is asked again when settings change. Note text uses this.
 - `render` fills `element`. Return a function to clean up timers, listeners
   or object URLs when the element is removed.
 

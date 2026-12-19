@@ -1,6 +1,15 @@
 /** Draws whatever the modules' renderers describe. Knows nothing about any one of them. */
 import { syntaxTree } from '@codemirror/language';
-import { EditorSelection, type EditorState, Facet, type Range, RangeSet, RangeValue, StateField } from '@codemirror/state';
+import {
+  EditorSelection,
+  EditorState,
+  Facet,
+  type Range,
+  RangeSet,
+  RangeValue,
+  StateEffect,
+  StateField,
+} from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view';
 import type { DocumentContext, DocumentNode, RenderContext, Renderer, SettingValue } from '../modules/api';
 import { renderMarkdown, safeContent, safeRender } from './markdown-dom';
@@ -27,6 +36,9 @@ export const embedHost = Facet.define<EmbedHost, EmbedHost>({ combine: (all) => 
 /** Where renderers read settings from. */
 export const settingsReader = Facet.define<ReadSetting, ReadSetting>({ combine: (all) => all[0] ?? (() => undefined) });
 
+/** Dispatched when settings change, so what depends on them is drawn again. */
+export const settingsChanged = StateEffect.define<null>();
+
 export const touches = (state: EditorState, from: number, to: number) =>
   state.selection.ranges.some((r) => r.from <= to && r.to >= from);
 
@@ -37,6 +49,17 @@ interface Rendered {
   renderer: Renderer;
   /** Covers whole lines, so it can be replaced by a block. */
   block: boolean;
+  /**
+   * For hidden blocks, the lines the cursor must stay off when the block is
+   * kept hidden: the block, the blank line on either side of it, and any blank
+   * lines up to the end of the document. Typing there would join the block.
+   */
+  guard?: { from: number; to: number };
+}
+
+interface Span {
+  from: number;
+  to: number;
 }
 
 function renderContext(view: EditorView, element?: HTMLElement): RenderContext {
@@ -153,7 +176,20 @@ export function findRendered(state: EditorState): Rendered[] {
           start = above.from;
         }
       }
-      found.push({ from: start, to, content, renderer, block });
+      let guard: Span | undefined;
+      if (block && renderer.display === 'hidden') {
+        const gFrom = start < first.from ? state.doc.lineAt(first.from - 1).from : first.from;
+        let gTo = to;
+        for (let n = last.number + 1; n <= state.doc.lines; n++) {
+          const below = state.doc.line(n);
+          if (below.text.trim() !== '') break;
+          if (n === last.number + 1 || below.to === state.doc.length) gTo = below.to;
+        }
+        // Blank lines below run to the end only if every one of them is blank.
+        if (gTo < state.doc.length && state.sliceDoc(gTo).trim() === '') gTo = state.doc.length;
+        guard = { from: gFrom, to: gTo };
+      }
+      found.push({ from: start, to, content, renderer, block, guard });
     },
   });
   return found;
@@ -167,16 +203,35 @@ interface RenderedState {
   decorations: DecorationSet;
   /** Renderings the cursor steps over and deletion removes whole. */
   atoms: RangeSet<Atom>;
+  /** Lines the cursor stays off, in order and merged. */
+  guards: Span[];
+}
+
+function keptHidden(state: EditorState, item: Rendered) {
+  return !!item.guard && item.renderer.keepHidden?.(state.facet(settingsReader)) === true;
 }
 
 function decorate(state: EditorState, ranges: Rendered[]): RenderedState {
   const out: Range<Decoration>[] = [];
   const atoms: Range<Atom>[] = [];
+  const guards: Span[] = [];
   let coveredUntil = -1;
+  const head = state.selection.main.head;
   for (const item of ranges) {
     // Nodes inside one that is already drawn or hidden are skipped.
     if (item.from < coveredUntil) continue;
     const hidden = item.renderer.display === 'hidden';
+    if (hidden && keptHidden(state, item)) {
+      const guard = item.guard!;
+      const last = guards[guards.length - 1];
+      if (last && guard.from <= last.to + 1) last.to = Math.max(last.to, guard.to);
+      else guards.push({ ...guard });
+      // A blank line the cursor is on, above the note, stays on screen to write in.
+      const from = head >= item.from && head < guard.from ? state.doc.lineAt(head).to + 1 : item.from;
+      out.push(Decoration.replace({ block: true }).range(Math.min(from, item.to), item.to));
+      coveredUntil = item.to;
+      continue;
+    }
     if (item.renderer.atomic || !touches(state, item.from, item.to)) {
       // Only a block may replace across lines.
       const multiline = state.doc.lineAt(item.from).number !== state.doc.lineAt(item.to).number;
@@ -191,19 +246,56 @@ function decorate(state: EditorState, ranges: Rendered[]): RenderedState {
       out.push(Decoration.widget({ widget: new RenderedWidget(item), block: true, side: 1 }).range(item.to));
     }
   }
-  return { ranges, decorations: Decoration.set(out, true), atoms: RangeSet.of(atoms, true) };
+  return { ranges, decorations: Decoration.set(out, true), atoms: RangeSet.of(atoms, true), guards };
 }
+
+/**
+ * Keeps the cursor off blocks kept hidden: moving onto one steps past it, or
+ * back to the text above it when nothing follows. Backspace or Delete of the
+ * one character that would join text to one is ignored.
+ */
+const keepCursorOut = EditorState.transactionFilter.of((tr) => {
+  if (!tr.selection && !tr.docChanged) return tr;
+  if (tr.docChanged && tr.isUserEvent('delete') && tr.startState.selection.ranges.every((r) => r.empty)) {
+    const before = tr.startState.field(renderedField, false)?.guards ?? [];
+    let joins = false;
+    tr.changes.iterChangedRanges((from, to) => {
+      joins ||= to - from === 1 && before.some((g) => from <= g.to && to >= g.from);
+    });
+
+
+
+    if (joins) return [];
+  }
+  if (!tr.selection) return tr;
+  const guards = tr.state.field(renderedField, false)?.guards ?? [];
+  if (!guards.length) return tr;
+  const was = tr.startState.selection.main.head;
+  const length = tr.state.doc.length;
+  let moved = false;
+  const ranges = tr.selection.ranges.map((range) => {
+    const guard = range.empty && guards.find((g) => range.head >= g.from && range.head <= g.to);
+    if (!guard) return range;
+    moved = true;
+    const forward = !tr.docChanged && range.head > was && guard.to < length;
+    return EditorSelection.cursor(forward ? guard.to + 1 : Math.max(0, guard.from - 1));
+  });
+  if (!moved) return tr;
+  return [tr, { selection: EditorSelection.create(ranges, tr.selection.mainIndex), sequential: true }];
+});
 
 export const renderedField = StateField.define<RenderedState>({
   create: (state) => decorate(state, findRendered(state)),
   update(value, tr) {
     if (tr.docChanged || syntaxTree(tr.startState) !== syntaxTree(tr.state))
       return decorate(tr.state, findRendered(tr.state));
-    return tr.selection ? decorate(tr.state, value.ranges) : value;
+    const settings = tr.effects.some((e) => e.is(settingsChanged));
+    return tr.selection || settings ? decorate(tr.state, value.ranges) : value;
   },
   provide: (field) => [
     EditorView.decorations.from(field, (v) => v.decorations),
     EditorView.atomicRanges.of((view) => view.state.field(field).atoms),
+    keepCursorOut,
   ],
 });
 

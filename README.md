@@ -11,7 +11,8 @@ core works, and extensions, annotations and embeds are still to come.
 - Inline `$math$` and block `$$math$$`, rendered with KaTeX.
 - Notes on any word: press ⌘⌥F, type the note in its Notecard, press Enter,
   and keep writing. In Milo a note is a superscript number that opens its
-  Notecard; click the note there to change it; the file stores a standard Markdown
+  Notecard; click the note there to change it. The note's text stays hidden
+  (Customize → Note text shows it at the cursor; source view, ⌘/, always shows it); the file stores a standard Markdown
   footnote, so GitHub and other editors show it too.
 - Customize (⌘,): theme, accent color, font, text size, line width and
   spacing, how notes look and open, and saved looks. Changes apply live.
