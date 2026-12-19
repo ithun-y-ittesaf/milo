@@ -29,6 +29,14 @@ Download the installer for your system from the Releases page.
 
 - **macOS:** open the `.dmg` and drag Milo to Applications. Milo is not yet
   signed, so the first time, right-click it and choose **Open**.
+- **macOS with Homebrew:**
+
+  ```sh
+  brew trust ithun-y-ittesaf/milo
+  brew install --cask ithun-y-ittesaf/milo/milo
+  ```
+
+  `brew upgrade --cask milo` then brings in new versions.
 - **Windows:** run the `.msi` or `-setup.exe`. If Windows warns that the app is
   unrecognized, choose **More info**, then **Run anyway**.
 - **Linux:** use the `.AppImage`, `.deb` or `.rpm`.
