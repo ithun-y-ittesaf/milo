@@ -89,3 +89,30 @@ test('note markers and opening on click', async ({ page }) => {
   await page.mouse.click(5, 300);
   await expect(page.locator('.milo-notecard')).toHaveCount(0);
 });
+
+test('note text stays hidden while writing below it, unless shown at the cursor', async ({ page }) => {
+  const content = page.locator('.cm-content');
+  await page.keyboard.type('Milo');
+  await page.keyboard.press(`${mod}+Alt+f`);
+  await page.keyboard.type('a note');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type(' writes.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Next line.');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press(`${mod}+ArrowDown`);
+  await page.keyboard.press('Delete');
+  await page.keyboard.type('!');
+  await expect(content).not.toContainText('a note');
+  await page.keyboard.press(`${mod}+/`);
+  await expect(content).toHaveText('Milo[^1] writes.Next line.![^1]: a note');
+  await expect(page.locator('.cm-line')).toHaveText(['Milo[^1] writes.', 'Next line.!', '', '[^1]: a note']);
+  await page.keyboard.press(`${mod}+/`);
+
+  await page.keyboard.press(`${mod}+Comma`);
+  await row(page, 'Note text').getByRole('radio', { name: 'Shown at the cursor' }).click();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press(`${mod}+ArrowDown`);
+  await expect(content).toContainText('[^1]: a note');
+});

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A note's text at the end of the file stays hidden while you write below your notes; the cursor steps around it. Customize → Note text → "Shown at the cursor" brings back the old behaviour.
+
 ## 0.1.1 (2026-12-19)
 
 - Notes are written in their Notecard, right where you are: ⌘⌥F, type, Enter, keep writing. Click a note in its Notecard to change it.

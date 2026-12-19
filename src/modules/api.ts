@@ -99,6 +99,12 @@ export interface Renderer {
    */
   atomic?: boolean;
   /**
+   * For hidden blocks: keep the source hidden even where the cursor goes. The
+   * cursor then steps around it, and typing never runs into it. Asked again
+   * whenever settings change.
+   */
+  keepHidden?(setting: (key: string) => SettingValue | undefined): boolean;
+  /**
    * Fills the element. This is presentation only: the document is never changed.
    * May return a function that runs when the element is removed.
    */

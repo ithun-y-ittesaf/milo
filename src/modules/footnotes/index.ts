@@ -18,7 +18,8 @@ import { footnoteSyntax } from './syntax';
  * Notes attached to words, stored as standard Markdown footnotes so other apps
  * show them too. In Milo a note is a superscript number, counted in reading
  * order, that opens its Notecard, and the
- * note's own text stays out of the way until you edit it.
+ * note's own text, at the end of the file, stays hidden: the cursor steps
+ * around it. A setting shows it where the cursor goes instead.
  */
 export const footnotes: MiloModule = {
   id: 'notes',
@@ -47,6 +48,7 @@ export const footnotes: MiloModule = {
         const label = labelOf(source);
         return findByLabel(context.nodes('FootnoteReference'), label) ? label : null;
       },
+      keepHidden: (setting) => setting('notes.text') !== 'cursor',
       render: () => {},
     },
   ],
@@ -70,6 +72,16 @@ export const footnotes: MiloModule = {
       options: [
         { value: 'hover', label: 'On hover' },
         { value: 'click', label: 'On click' },
+      ],
+    },
+    {
+      id: 'text',
+      label: 'Note text',
+      type: 'choice',
+      default: 'hidden',
+      options: [
+        { value: 'hidden', label: 'Hidden' },
+        { value: 'cursor', label: 'Shown at the cursor' },
       ],
     },
     { id: 'delay', label: 'Hover delay', type: 'number', default: 0, min: 0, max: 1000, step: 50, unit: 'ms' },

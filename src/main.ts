@@ -10,7 +10,7 @@ import { combine } from './modules/registry';
 import { createSettingsPanel } from './settings/panel';
 import { builtinPresets } from './settings/presets';
 import { applySettings, SettingsStore } from './settings/store';
-import { embedHost, type EmbedHost, settingsReader } from './editor/rendered';
+import { embedHost, type EmbedHost, settingsChanged, settingsReader } from './editor/rendered';
 import { loadPlatform } from './platform';
 
 function localStorageOrNull(): Storage | null {
@@ -117,6 +117,8 @@ const view = new EditorView({
   parent: document.getElementById('editor')!,
 });
 view.focus();
+
+settings.subscribe(() => view.dispatch({ effects: settingsChanged.of(null) }));
 
 const panel = createSettingsPanel(settings, () => view.focus());
 document.getElementById('customize')!.addEventListener('click', () => panel.open());
