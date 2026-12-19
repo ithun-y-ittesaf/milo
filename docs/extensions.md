@@ -100,6 +100,7 @@ interface Renderer {
   display: 'inline' | 'block' | 'hidden';
   content(source: string, context: DocumentContext): string | null;
   cursorOffset: number;
+  atomic?: boolean;
   render(content: string, element: HTMLElement, context: RenderContext): void | (() => void);
 }
 ```

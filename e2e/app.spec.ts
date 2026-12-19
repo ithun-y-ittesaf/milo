@@ -85,32 +85,67 @@ test('stays responsive in a 10,000 line document', async ({ page }) => {
   expect(median).toBeLessThan(process.env.CI ? 100 : 50);
 });
 
-test('notes show as an i-card on hover and stay out of the text', async ({ page }) => {
+test('notes open in a Notecard, edited in place', async ({ page }) => {
   await openFile(page, 'Euler[^e] wrote this.\n\n[^e]: Leonhard **Euler**, see $e^{i\\pi}$.\n');
   const content = page.locator('.cm-content');
   await expect(content).not.toContainText('Leonhard');
   await expect(page.locator('.milo-note')).toHaveText('1');
   await page.locator('.milo-note').hover();
-  const card = page.locator('.milo-icard');
+  const card = page.locator('.milo-notecard');
   await expect(card).toContainText('Leonhard Euler');
   await expect(card.locator('strong')).toHaveText('Euler');
   await expect(card.locator('.katex')).toHaveCount(1);
+  await expect(card).not.toContainText('Edit');
 
-  await card.getByText('Edit note').click();
+  // Clicking the note edits it; Enter saves and returns to just after the marker.
+  await card.locator('.milo-notecard-body').click();
+  const input = card.getByRole('textbox');
+  await expect(input).toHaveValue('Leonhard **Euler**, see $e^{i\\pi}$.');
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Swiss.');
+  await page.keyboard.press('Enter');
   await expect(card).toHaveCount(0);
-  await expect(content).toContainText('[^e]: Leonhard Euler');
-  await page.keyboard.press('Escape');
-  await expect(content).not.toContainText('Leonhard');
+  await page.keyboard.type('!');
+  await page.keyboard.press(`${mod}+/`);
+  await expect(content).toContainText('Euler[^e]! wrote this.');
+  await expect(content).toContainText('[^e]: Leonhard **Euler**, see $e^{i\\pi}$. Swiss.');
 });
 
-test('a new note is one shortcut away', async ({ page }) => {
+test('a new note is written where you are', async ({ page }) => {
   await page.keyboard.type('Milo');
   await page.keyboard.press(`${mod}+Alt+f`);
+  const input = page.locator('.milo-notecard').getByRole('textbox');
+  await expect(input).toBeFocused();
   await page.keyboard.type('a note');
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('End');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type('second line');
+  await page.keyboard.press('Enter');
   await page.keyboard.type(' writes.');
   await expect(page.locator('.cm-content')).not.toContainText('a note');
   await page.locator('.milo-note').hover();
-  await expect(page.locator('.milo-icard')).toContainText('a note');
+  await expect(page.locator('.milo-notecard')).toContainText('a note');
+  await page.keyboard.press(`${mod}+/`);
+  await expect(page.locator('.cm-content')).toContainText('Milo[^1] writes.');
+  await expect(page.locator('.cm-content')).toContainText('[^1]: a note    second line');
+});
+
+test('cancelling or emptying a new note removes it, and Backspace deletes one whole', async ({ page }) => {
+  await page.keyboard.type('A');
+  await page.keyboard.press(`${mod}+Alt+f`);
+  await page.keyboard.type('draft');
+  await page.keyboard.press('Escape');
+  await page.keyboard.type('B');
+  await expect(page.locator('.cm-content')).toHaveText('AB');
+
+  await page.keyboard.press(`${mod}+Alt+f`);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.cm-content')).toHaveText('AB');
+
+  await page.keyboard.press(`${mod}+Alt+f`);
+  await page.keyboard.type('kept');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.milo-note')).toHaveCount(1);
+  await page.keyboard.press('Backspace');
+  await expect(page.locator('.milo-note')).toHaveCount(0);
+  await expect(page.locator('.cm-content')).toHaveText('AB');
 });

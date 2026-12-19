@@ -9,8 +9,9 @@ core works, and extensions, annotations and embeds are still to come.
 
 - Markdown with live preview. The source shows again wherever your cursor is.
 - Inline `$math$` and block `$$math$$`, rendered with KaTeX.
-- Notes on any word: press ⌘⌥F, type the note, press Esc. In Milo it shows
-  as a superscript number that opens a card on hover; the file stores a standard Markdown
+- Notes on any word: press ⌘⌥F, type the note in its Notecard, press Enter,
+  and keep writing. In Milo a note is a superscript number that opens its
+  Notecard; click the note there to change it; the file stores a standard Markdown
   footnote, so GitHub and other editors show it too.
 - Customize (⌘,): theme, accent color, font, text size, line width and
   spacing, how notes look and open, and saved looks. Changes apply live.
@@ -38,7 +39,7 @@ Download the installer for your system from the Releases page.
 | New, open, save, save as | ⌘N, ⌘O, ⌘S, ⌘⇧S |
 | Bold, italic, code, strikethrough | ⌘B, ⌘I, ⌘E, ⌘⇧X |
 | Math, link | ⌘⇧M, ⌘K |
-| Add a note, back to the text | ⌘⌥F, Esc |
+| Add a note; save it and keep writing | ⌘⌥F, then Enter (Shift+Enter for a new line, Esc to cancel) |
 | Heading 1 to 6 | ⌘1 … ⌘6 |
 | Source view | ⌘/ |
 | Customize | ⌘, |

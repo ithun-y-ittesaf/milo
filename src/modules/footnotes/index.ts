@@ -1,13 +1,23 @@
 import type { MiloModule } from '../api';
-import { renderICard } from './icard';
-import { backToText, findByLabel, insertNote, labelOf, numberOf } from './notes';
+import { renderNotecard } from './notecard';
+import {
+  backToText,
+  deleteNote,
+  enterLeavesNote,
+  findByLabel,
+  insertNote,
+  labelOf,
+  nodesIn,
+  numberOf,
+  pendingLabel,
+} from './notes';
 import './style.css';
 import { footnoteSyntax } from './syntax';
 
 /**
  * Notes attached to words, stored as standard Markdown footnotes so other apps
  * show them too. In Milo a note is a superscript number, counted in reading
- * order, that opens a card on hover, and the
+ * order, that opens its Notecard, and the
  * note's own text stays out of the way until you edit it.
  */
 export const footnotes: MiloModule = {
@@ -25,7 +35,8 @@ export const footnotes: MiloModule = {
         // The number is part of the content, so it redraws when notes are reordered.
         return `${numberOf(label, context.nodes('FootnoteReference'))} ${label}`;
       },
-      render: renderICard,
+      atomic: true,
+      render: renderNotecard,
     },
     {
       // Hidden only while something refers to it; a note nobody uses stays visible.
@@ -64,7 +75,23 @@ export const footnotes: MiloModule = {
     { id: 'delay', label: 'Hover delay', type: 'number', default: 0, min: 0, max: 1000, step: 50, unit: 'ms' },
   ],
   keys: [
-    { key: 'Mod-Alt-f', run: insertNote },
+    {
+      key: 'Mod-Alt-f',
+      run(view) {
+        insertNote(view);
+        const label = pendingLabel();
+        // Without the live view (source view), there is no Notecard: write the note in the text instead.
+        setTimeout(() => {
+          if (!label || pendingLabel() !== label) return;
+          const note = findByLabel(nodesIn(view.state, 'FootnoteDefinition'), label);
+          if (note) view.dispatch({ selection: { anchor: note.to }, scrollIntoView: true });
+        }, 400);
+        return true;
+      },
+    },
     { key: 'Escape', run: backToText },
+    { key: 'Enter', run: enterLeavesNote },
+    { key: 'Backspace', run: deleteNote('backward') },
+    { key: 'Delete', run: deleteNote('forward') },
   ],
 };
