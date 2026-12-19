@@ -117,6 +117,9 @@ interface Renderer {
   so include everything your drawing depends on.
 - `cursorOffset`: where a click on the rendering puts the cursor, counted from
   the start of the node.
+- `atomic`: edited through the rendering, not as text. The source never
+  shows in the live view, arrow keys step over it, deleting removes it whole,
+  and clicks go to your rendering. Notes use this.
 - `render` fills `element`. Return a function to clean up timers, listeners
   or object URLs when the element is removed.
 
@@ -130,9 +133,12 @@ Any other click moves the cursor into the source.
 | Method | Use |
 | --- | --- |
 | `nodes(name)` | Every node with this name in the document, with `from`, `to` and `source`. |
+| `slice(from, to)` | The document's text between two positions. |
 | `setting(key)` | A setting's current value, such as `'notes.open'`. Read it when you need it. |
 | `renderMarkdown(text, element)` | Draws Markdown, with every module's renderers, into an element. Returns a cleanup. |
 | `moveCursor(pos)` | Moves the cursor, which shows the source there. |
+| `edit(changes, cursor?)` | Changes the document as one undoable step, in answer to the user. Never call it while drawing. |
+| `position()` | Where this rendering starts in the document. |
 | `readFile(src)` | Reads a file next to the note, as a `Blob`. Only some file types are allowed. |
 | `openFile(src)` | Opens a file in its default app. |
 | `openNote(src)` | Opens a note in Milo. |
