@@ -1,0 +1,33 @@
+.milo-table-wrap { overflow-x: auto; padding: 0.5em 0 0.7em; }
+.milo-table {
+  margin: 0 auto;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+:root[data-tables-position='left'] .milo-table { margin: 0; }
+:root[data-tables-position='full'] .milo-table { width: 100%; }
+
+.milo-table :is(th, td) { padding: 0.3em 1em; text-align: center; vertical-align: top; }
+.milo-table th { font-weight: 600; }
+:root[data-tables-align='left'] .milo-table :is(th, td) { text-align: left; }
+:root[data-tables-align='right'] .milo-table :is(th, td) { text-align: right; }
+/* Colons in the Markdown win over the setting. */
+:root .milo-table :is(th, td)[data-align='left'] { text-align: left; }
+:root .milo-table :is(th, td)[data-align='center'] { text-align: center; }
+:root .milo-table :is(th, td)[data-align='right'] { text-align: right; }
+
+/* LaTeX rules (booktabs): a heavy rule above and below, a light one under the header. */
+.milo-table { border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); }
+.milo-table thead tr { border-bottom: 0.75px solid var(--ink); }
+.milo-table thead th { padding-top: 0.45em; }
+.milo-table tbody tr:last-child td { padding-bottom: 0.45em; }
+
+:root[data-tables-lines='grid'] .milo-table { border: 1px solid var(--line); }
+:root[data-tables-lines='grid'] .milo-table :is(th, td) { border: 1px solid var(--line); }
+:root[data-tables-lines='grid'] .milo-table th { background: var(--wash); }
+
+:root[data-tables-lines='none'] .milo-table { border-top: 0; border-bottom: 0; }
+:root[data-tables-lines='none'] .milo-table thead tr { border-bottom: 1px solid var(--line); }
+
+.milo-table code { font-size: 0.88em; background: var(--wash); padding: 0 0.2em; border-radius: 3px; }

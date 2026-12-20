@@ -64,6 +64,43 @@ class TaskWidget extends WidgetType {
   }
 }
 
+/** Stands in for a code block's opening fence: its language and a Copy button. */
+class CodeHeaderWidget extends WidgetType {
+  constructor(
+    readonly language: string,
+    readonly code: string,
+  ) {
+    super();
+  }
+  eq(other: CodeHeaderWidget) {
+    return other.language === this.language && other.code === this.code;
+  }
+  toDOM() {
+    const el = document.createElement('span');
+    el.className = 'cm-codeblock-header';
+    const label = document.createElement('span');
+    label.className = 'cm-codeblock-language';
+    label.textContent = this.language;
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'cm-codeblock-copy';
+    copy.textContent = 'Copy';
+    copy.addEventListener('mousedown', (event) => event.preventDefault());
+    copy.addEventListener('click', () => {
+      navigator.clipboard?.writeText(this.code).then(
+        () => (copy.textContent = 'Copied'),
+        () => (copy.textContent = 'Copy failed'),
+      );
+      setTimeout(() => (copy.textContent = 'Copy'), 1500);
+    });
+    el.append(label, copy);
+    return el;
+  }
+  ignoreEvent(event: Event) {
+    return event.type !== 'mousedown';
+  }
+}
+
 const hide = Decoration.replace({});
 const mark = (cls: string) => Decoration.mark({ class: cls });
 const line = (cls: string) => Decoration.line({ class: cls });
@@ -109,6 +146,27 @@ function inlineDecorations(view: EditorView): DecorationSet {
         else if (name in inlineStyles && to > from) out.push(mark(inlineStyles[name]).range(from, to));
         else if (name === 'Blockquote') eachLine(from, to, 'cm-quote');
         else if (name === 'FencedCode' || name === 'CodeBlock') eachLine(from, to, 'cm-codeblock');
+
+        if (name === 'FencedCode') {
+          const first = state.doc.lineAt(from);
+          const last = state.doc.lineAt(to);
+          const marks = node.node.getChildren('CodeMark');
+          const closed = marks.length > 1 && last.number > first.number;
+          if (first.from >= visible.from) out.push(line('cm-codeblock-first').range(first.from));
+          if (closed && last.from <= visible.to) out.push(line('cm-codeblock-last').range(last.from));
+          if (!onLines(state, from, to)) {
+            // Fences give way to a label while the cursor is elsewhere.
+            const info = node.node.getChild('CodeInfo');
+            const text = node.node.getChild('CodeText');
+            const code = text ? state.sliceDoc(text.from, text.to) : '';
+            const language = info ? state.sliceDoc(info.from, info.to) : '';
+            out.push(Decoration.replace({ widget: new CodeHeaderWidget(language, code) }).range(marks[0].from, first.to));
+            if (closed) {
+              out.push(hide.range(marks[marks.length - 1].from, last.to));
+              out.push(line('cm-codeblock-tail').range(last.from));
+            }
+          }
+        }
         else if (name === 'Table') eachLine(from, to, 'cm-table');
 
         if (name === 'HeaderMark' && parent?.name.startsWith('ATX')) {

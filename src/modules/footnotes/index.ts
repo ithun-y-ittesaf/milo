@@ -1,4 +1,4 @@
-import type { MiloModule } from '../api';
+import type { EditorView, MiloModule } from '../api';
 import { renderNotecard } from './notecard';
 import {
   backToText,
@@ -13,6 +13,19 @@ import {
 } from './notes';
 import './style.css';
 import { footnoteSyntax } from './syntax';
+
+/** Adds a note at the cursor and opens its Notecard. */
+function addNote(view: EditorView) {
+  insertNote(view);
+  const label = pendingLabel();
+  // Without the live view (source view), there is no Notecard: write the note in the text instead.
+  setTimeout(() => {
+    if (!label || pendingLabel() !== label) return;
+    const note = findByLabel(nodesIn(view.state, 'FootnoteDefinition'), label);
+    if (note) view.dispatch({ selection: { anchor: note.to }, scrollIntoView: true });
+  }, 400);
+  return true;
+}
 
 /**
  * Notes attached to words, stored as standard Markdown footnotes so other apps
@@ -87,23 +100,11 @@ export const footnotes: MiloModule = {
     { id: 'delay', label: 'Hover delay', type: 'number', default: 0, min: 0, max: 1000, step: 50, unit: 'ms' },
   ],
   keys: [
-    {
-      key: 'Mod-Alt-f',
-      run(view) {
-        insertNote(view);
-        const label = pendingLabel();
-        // Without the live view (source view), there is no Notecard: write the note in the text instead.
-        setTimeout(() => {
-          if (!label || pendingLabel() !== label) return;
-          const note = findByLabel(nodesIn(view.state, 'FootnoteDefinition'), label);
-          if (note) view.dispatch({ selection: { anchor: note.to }, scrollIntoView: true });
-        }, 400);
-        return true;
-      },
-    },
+    { key: 'Mod-Alt-f', run: addNote, label: 'Add a note (Enter saves, Esc cancels)' },
     { key: 'Escape', run: backToText },
     { key: 'Enter', run: enterLeavesNote },
     { key: 'Backspace', run: deleteNote('backward') },
     { key: 'Delete', run: deleteNote('forward') },
   ],
+  commands: [{ label: 'Note', detail: '[^1]', keywords: 'footnote annotation comment', run: addNote }],
 };

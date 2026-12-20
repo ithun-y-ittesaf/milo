@@ -62,7 +62,21 @@ interface Span {
   to: number;
 }
 
-function renderContext(view: EditorView, element?: HTMLElement): RenderContext {
+/**
+ * Where the widget holding this element starts. Asked of the element itself,
+ * a block widget answers with its end, so ask its parent instead.
+ */
+function startOf(view: EditorView, element: Element): number {
+  let node: Node = element;
+  for (let parent = node.parentElement; parent; node = parent, parent = parent.parentElement) {
+    if (parent.classList.contains('cm-content') || parent.classList.contains('cm-line'))
+      return view.posAtDOM(parent, Array.prototype.indexOf.call(parent.childNodes, node));
+  }
+  return view.posAtDOM(element);
+}
+
+/** `before`: how far the node starts before the widget, for a rendering drawn under its source. */
+function renderContext(view: EditorView, element?: HTMLElement, before = 0): RenderContext {
   const context: RenderContext = {
     nodes: (name) => nodesIn(view.state, name),
     slice: (from, to) => view.state.sliceDoc(Math.max(0, from), Math.min(to, view.state.doc.length)),
@@ -79,7 +93,7 @@ function renderContext(view: EditorView, element?: HTMLElement): RenderContext {
     position() {
       if (!element?.isConnected) return null;
       try {
-        return view.posAtDOM(element);
+        return startOf(view, element) - before;
       } catch {
         return null;
       }
@@ -101,26 +115,56 @@ function renderContext(view: EditorView, element?: HTMLElement): RenderContext {
 
 const cleanups = new WeakMap<HTMLElement, () => void>();
 
+/** Where a rendering sits: in place of its source, under it, or floating under it. */
+type Placement = 'replace' | 'below' | 'float';
+
 class RenderedWidget extends WidgetType {
-  constructor(readonly item: Pick<Rendered, 'content' | 'renderer' | 'block'>) {
+  constructor(
+    readonly item: Pick<Rendered, 'content' | 'renderer' | 'block' | 'from' | 'to'>,
+    readonly placement: Placement = 'replace',
+  ) {
     super();
   }
   eq(other: RenderedWidget) {
     const a = this.item;
     const b = other.item;
-    return a.renderer === b.renderer && a.content === b.content && a.block === b.block;
+    return (
+      a.renderer === b.renderer &&
+      a.content === b.content &&
+      a.block === b.block &&
+      this.placement === other.placement &&
+      this.before === other.before
+    );
+  }
+  /** A rendering under its source sits at the node's end; the node starts this far before. */
+  get before() {
+    return this.placement === 'below' ? this.item.to - this.item.from : 0;
   }
   toDOM(view: EditorView) {
     const { content, renderer, block } = this.item;
+    if (this.placement === 'float') {
+      // A zero-width anchor, so the preview never moves the text around it.
+      const anchor = document.createElement('span');
+      anchor.className = 'cm-float-anchor';
+      const el = document.createElement('span');
+      el.className = 'cm-float-preview';
+      el.setAttribute('aria-hidden', 'true');
+      anchor.append(el);
+      const cleanup = safeRender(renderer, content, el, renderContext(view, el));
+      if (cleanup) cleanups.set(anchor, cleanup);
+      anchor.addEventListener('mousedown', (event) => event.preventDefault());
+      return anchor;
+    }
     const el = document.createElement(block ? 'div' : 'span');
-    const cleanup = safeRender(renderer, content, el, renderContext(view, el));
+    if (this.placement === 'below') el.classList.add('cm-rendered-below');
+    const cleanup = safeRender(renderer, content, el, renderContext(view, el, this.before));
     if (cleanup) cleanups.set(el, cleanup);
     el.addEventListener('mousedown', (event) => {
       // Buttons, players and fields inside a rendering work as usual.
       if ((event.target as Element).closest('button, a, input, audio, video, select, textarea')) return;
       if (renderer.atomic) return;
       event.preventDefault();
-      const anchor = Math.min(view.posAtDOM(el) + renderer.cursorOffset, view.state.doc.length);
+      const anchor = Math.min(startOf(view, el) - this.before + renderer.cursorOffset, view.state.doc.length);
       view.dispatch({ selection: { anchor } });
       view.focus();
     });
@@ -133,6 +177,9 @@ class RenderedWidget extends WidgetType {
     return true;
   }
 }
+
+const sourceLine = Decoration.line({ class: 'cm-source-block' });
+const sourceFirst = Decoration.line({ class: 'cm-source-block cm-source-first' });
 
 export function findRendered(state: EditorState): Rendered[] {
   const byNode = new Map(state.facet(renderers).map((r) => [r.node, r]));
@@ -242,8 +289,14 @@ function decorate(state: EditorState, ranges: Rendered[]): RenderedState {
       if (item.renderer.atomic) atoms.push(atom.range(item.from, item.to));
       coveredUntil = item.to;
     } else if (item.block && !hidden) {
-      // While editing a block, keep a rendered preview under the source.
-      out.push(Decoration.widget({ widget: new RenderedWidget(item), block: true, side: 1 }).range(item.to));
+      if (item.renderer.preview === false) continue;
+      // While editing a block, its source sits in a box with the rendering under it.
+      const first = state.doc.lineAt(item.from).number;
+      const last = state.doc.lineAt(item.to).number;
+      for (let n = first; n <= last; n++) out.push((n === first ? sourceFirst : sourceLine).range(state.doc.line(n).from));
+      out.push(Decoration.widget({ widget: new RenderedWidget(item, 'below'), block: true, side: 1 }).range(item.to));
+    } else if (!item.block && item.renderer.display === 'inline' && item.renderer.preview) {
+      out.push(Decoration.widget({ widget: new RenderedWidget(item, 'float'), side: 1 }).range(item.to));
     }
   }
   return { ranges, decorations: Decoration.set(out, true), atoms: RangeSet.of(atoms, true), guards };

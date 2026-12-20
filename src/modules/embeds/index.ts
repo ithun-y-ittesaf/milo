@@ -23,4 +23,7 @@ export const embeds: MiloModule = {
       render: renderEmbed,
     },
   ],
+  commands: [
+    { label: 'Image or file', detail: '![](file)', keywords: 'embed picture photo audio pdf attach', before: '![](', after: ')' },
+  ],
 };

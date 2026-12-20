@@ -1,11 +1,15 @@
 import { isValid, type SettingDefinition } from '../settings/store';
-import type { KeyBinding, MarkdownConfig, MiloModule, Renderer } from './api';
+import type { MarkdownConfig, MiloModule, ModuleKey, Renderer, SlashCommand } from './api';
 
 export interface Combined {
   syntax: MarkdownConfig[];
   renderers: Renderer[];
-  keys: KeyBinding[];
+  keys: ModuleKey[];
   settings: SettingDefinition[];
+  /** Slash commands, each with the name of the module that adds it. */
+  commands: (SlashCommand & { module: string })[];
+  /** Labelled keys, for Keyboard Shortcuts. */
+  shortcuts: { module: string; key: string; label: string }[];
 }
 
 /** Merges modules, refusing clashes that would otherwise fail silently. */
@@ -36,5 +40,9 @@ export function combine(modules: readonly MiloModule[]): Combined {
     renderers: modules.flatMap((m) => m.renderers ?? []),
     keys: modules.flatMap((m) => m.keys ?? []),
     settings,
+    commands: modules.flatMap((m) => (m.commands ?? []).map((c) => ({ ...c, module: m.name }))),
+    shortcuts: modules.flatMap((m) =>
+      (m.keys ?? []).flatMap((k) => (k.label && k.key ? [{ module: m.name, key: k.key, label: k.label }] : [])),
+    ),
   };
 }

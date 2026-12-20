@@ -88,3 +88,65 @@ body {
 .cm-codeblock .tok-typeName, .cm-codeblock .tok-className, .cm-codeblock .tok-namespace { color: var(--code-type); }
 .cm-codeblock .tok-comment { color: var(--muted); font-style: italic; }
 .cm-codeblock .tok-definition { font-weight: 600; }
+
+/* Code blocks: a box; the fences give way to a label while the cursor is elsewhere. */
+.cm-line.cm-codeblock { padding: 0 16px; }
+.cm-line.cm-codeblock-first { padding-top: 6px; border-radius: 8px 8px 0 0; }
+.cm-line.cm-codeblock-last { padding-bottom: 6px; border-radius: 0 0 8px 8px; }
+.cm-line.cm-codeblock-first.cm-codeblock-last { border-radius: 8px; }
+.cm-codeblock-header { display: inline-flex; width: 100%; justify-content: space-between; align-items: center; font: 11.5px/1.6 system-ui, sans-serif; color: var(--muted); }
+.cm-codeblock-copy { padding: 0 8px; border: 1px solid transparent; border-radius: 5px; background: none; color: var(--muted); font: inherit; cursor: pointer; opacity: 0; }
+.cm-codeblock:hover .cm-codeblock-copy, .cm-codeblock-copy:focus { opacity: 1; }
+.cm-codeblock-copy:hover { border-color: var(--line); color: var(--ink); }
+
+/* A block being edited: its source in a box, its rendering under it. */
+.cm-line.cm-source-block {
+  padding: 0 14px;
+  background: var(--wash);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.86em;
+  line-height: 1.7;
+}
+.cm-line.cm-source-first { padding-top: 6px; border-radius: 8px 8px 0 0; }
+.cm-rendered-below {
+  margin-bottom: 4px;
+  padding: 2px 14px 6px;
+  border: 1px solid var(--wash);
+  border-top: 1px dashed var(--line);
+  border-radius: 0 0 8px 8px;
+}
+
+/* An inline rendering floating under its source while it is edited, such as math. */
+.cm-float-anchor { position: relative; display: inline-block; width: 0; height: 0; vertical-align: baseline; }
+.cm-float-preview {
+  position: absolute;
+  z-index: 5;
+  top: 0.45em;
+  left: 0;
+  transform: translateX(-50%);
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.1);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Slash menu */
+.cm-editor .cm-tooltip.milo-slash {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 13px/1.4 system-ui, sans-serif;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.12);
+}
+.cm-editor .cm-tooltip.milo-slash > ul { max-height: 340px; min-width: 280px; padding: 4px; font-family: inherit; }
+.cm-editor .cm-tooltip.milo-slash > ul > li { padding: 4px 10px; border-radius: 6px; line-height: 1.6; }
+.cm-editor .cm-tooltip.milo-slash > ul > li[aria-selected] { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--ink); }
+.cm-editor .cm-tooltip.milo-slash > ul > completion-section { display: block; padding: 8px 10px 2px; border: 0; color: var(--muted); font-size: 11px; font-weight: 600; opacity: 1; }
+.cm-editor .milo-slash .cm-completionDetail { float: right; margin-left: 18px; color: var(--muted); font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; font-style: normal; }
+.cm-editor .milo-slash .cm-completionMatchedText { text-decoration: none; }
+.cm-line.cm-codeblock-tail { font-size: 4px; line-height: 1; }
