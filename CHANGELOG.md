@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-20)
 
 - Tables are drawn as tables, LaTeX-style by default: centered, centered columns, rules above, below and under the header. Colons in the Markdown (`:--`, `:-:`, `--:`) set a column's alignment; Customize → Tables changes the default alignment, placement and lines. Click a cell to edit it; Tab and Shift+Tab move between cells, and Tab in the last cell adds a row.
 - Callouts: `> [!note]`, `> [!warning] Title`, `> [!tip]-` (folded) and the rest of GitHub's and Obsidian's types, drawn as colored boxes.
