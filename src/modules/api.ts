@@ -3,10 +3,10 @@
  * folder, never from the editor's internals.
  */
 import type { StateCommand } from '@codemirror/state';
-import type { KeyBinding } from '@codemirror/view';
+import type { EditorView, KeyBinding } from '@codemirror/view';
 import type { MarkdownConfig } from '@lezer/markdown';
 
-export type { KeyBinding, MarkdownConfig, StateCommand };
+export type { EditorView, KeyBinding, MarkdownConfig, StateCommand };
 export { toggleWrap } from '../editor/commands';
 export { nodesIn } from '../editor/nodes';
 
@@ -99,6 +99,12 @@ export interface Renderer {
    */
   atomic?: boolean;
   /**
+   * While the cursor is inside: a block's rendering shows under its source
+   * (true unless set to false); an inline rendering floats under its source
+   * (false unless set to true).
+   */
+  preview?: boolean;
+  /**
    * For hidden blocks: keep the source hidden even where the cursor goes. The
    * cursor then steps around it, and typing never runs into it. Asked again
    * whenever settings change.
@@ -111,12 +117,36 @@ export interface Renderer {
   render(content: string, element: HTMLElement, context: RenderContext): void | (() => void);
 }
 
+/** A key binding; with a label it is listed in Keyboard Shortcuts (⌘/). */
+export interface ModuleKey extends KeyBinding {
+  label?: string;
+}
+
+/**
+ * An entry in the slash menu, opened by typing "/" at the start of a line or
+ * after a space. Picking it replaces what was typed with `before` and `after`,
+ * the cursor between them, or calls `run`.
+ */
+export interface SlashCommand {
+  label: string;
+  /** A hint shown beside the label, such as the syntax it writes. */
+  detail?: string;
+  /** Other words that find it. */
+  keywords?: string;
+  /** Starts on its own line, with a blank line between it and a paragraph above. */
+  block?: boolean;
+  before?: string;
+  after?: string;
+  run?(view: EditorView): void;
+}
+
 export interface MiloModule {
   id: string;
   name: string;
   /** Teaches the Markdown parser new syntax. */
   syntax?: MarkdownConfig[];
   renderers?: Renderer[];
-  keys?: KeyBinding[];
+  keys?: ModuleKey[];
   settings?: Setting[];
+  commands?: SlashCommand[];
 }

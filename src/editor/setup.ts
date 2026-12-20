@@ -7,10 +7,11 @@ import { Compartment, EditorState, type Extension, Prec } from '@codemirror/stat
 import { drawSelection, EditorView, keymap, placeholder } from '@codemirror/view';
 import { classHighlighter, tags } from '@lezer/highlight';
 import type { MarkdownConfig } from '@lezer/markdown';
-import { insertLink, toggleHeading, toggleWrap } from './commands';
+import { closeFence, insertLink, toggleHeading, toggleWrap } from './commands';
 import { livePreview } from './live-preview';
 import { renderers } from './rendered';
-import type { MiloModule } from '../modules/api';
+import { coreCommands, slashCommands } from './slash';
+import type { MiloModule, ModuleKey } from '../modules/api';
 import { builtinModules } from '../modules';
 import { combine } from '../modules/registry';
 
@@ -22,14 +23,17 @@ const highlight = HighlightStyle.define([
 
 export const markdownWith = (syntax: MarkdownConfig[]) => markdown({ base: markdownLanguage, extensions: syntax, codeLanguages: languages });
 
-const formatting = keymap.of([
-  { key: 'Mod-b', run: toggleWrap('**') },
-  { key: 'Mod-i', run: toggleWrap('*') },
-  { key: 'Mod-e', run: toggleWrap('`') },
-  { key: 'Mod-Shift-x', run: toggleWrap('~~') },
-  { key: 'Mod-k', run: insertLink },
-  ...[1, 2, 3, 4, 5, 6].map((level) => ({ key: `Mod-${level}`, run: toggleHeading(level) })),
-]);
+/** Formatting keys; the labelled ones are listed in Keyboard Shortcuts. */
+export const formattingKeys: ModuleKey[] = [
+  { key: 'Mod-b', run: toggleWrap('**'), label: 'Bold' },
+  { key: 'Mod-i', run: toggleWrap('*'), label: 'Italic' },
+  { key: 'Mod-e', run: toggleWrap('`'), label: 'Inline code' },
+  { key: 'Mod-Shift-x', run: toggleWrap('~~'), label: 'Strikethrough' },
+  { key: 'Mod-k', run: insertLink, label: 'Link' },
+  ...[1, 2, 3, 4, 5, 6].map((level) => ({ key: `Mod-${level}`, run: toggleHeading(level), label: `Heading ${level}` })),
+  { key: 'Enter', run: closeFence },
+];
+const formatting = keymap.of(formattingKeys);
 
 export function editorState(
   doc: string,
@@ -37,7 +41,7 @@ export function editorState(
   extra: Extension[],
   modules: readonly MiloModule[] = builtinModules,
 ): EditorState {
-  const { syntax, renderers: drawn, keys } = combine(modules);
+  const { syntax, renderers: drawn, keys, commands } = combine(modules);
   return EditorState.create({
     doc,
     extensions: [
@@ -53,6 +57,7 @@ export function editorState(
       syntaxHighlighting(highlight),
       syntaxHighlighting(classHighlighter),
       Prec.high([formatting, keymap.of(keys)]),
+      slashCommands([...coreCommands, ...commands]),
       keymap.of([indentWithTab, ...searchKeymap, ...historyKeymap, ...defaultKeymap]),
       previewMode.of(preview ? livePreview : []),
       ...extra,

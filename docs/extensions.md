@@ -5,7 +5,7 @@ the appearance options. A module is one folder in `src/modules/` that imports
 only from `src/modules/api.ts` and from itself. You do not need to know how the
 editor works inside.
 
-A module can do four things, all optional:
+A module can do five things, all optional:
 
 | Field | What it does |
 | --- | --- |
@@ -13,6 +13,7 @@ A module can do four things, all optional:
 | `renderers` | Draws that syntax (or existing syntax) in place of its source. |
 | `keys` | Adds keyboard shortcuts. |
 | `settings` | Adds options to the Customize panel. |
+| `commands` | Adds entries to the slash menu. |
 
 ## A complete example
 
@@ -101,6 +102,7 @@ interface Renderer {
   content(source: string, context: DocumentContext): string | null;
   cursorOffset: number;
   atomic?: boolean;
+  preview?: boolean;
   keepHidden?(setting): boolean;
   render(content: string, element: HTMLElement, context: RenderContext): void | (() => void);
 }
@@ -121,6 +123,11 @@ interface Renderer {
 - `atomic`: edited through the rendering, not as text. The source never
   shows in the live view, arrow keys step over it, deleting removes it whole,
   and clicks go to your rendering. Notes use this.
+- `preview`: what shows while the cursor is inside. A `block` rendering shows
+  under its source, in a box, unless this is `false` (callouts use `false`:
+  their source reads well as it is). An `inline` rendering floats under its
+  source only if this is `true` (math uses it, so you see the result as you
+  type).
 - `keepHidden`: for `hidden` blocks. Return true to keep the source hidden
   even where the cursor goes: the cursor steps around it and typing never runs
   into it. It is asked again when settings change. Note text uses this.
@@ -142,7 +149,7 @@ Any other click moves the cursor into the source.
 | `renderMarkdown(text, element)` | Draws Markdown, with every module's renderers, into an element. Returns a cleanup. |
 | `moveCursor(pos)` | Moves the cursor, which shows the source there. |
 | `edit(changes, cursor?)` | Changes the document as one undoable step, in answer to the user. Never call it while drawing. |
-| `position()` | Where this rendering starts in the document. |
+| `position()` | Where the node this rendering draws starts in the document. |
 | `readFile(src)` | Reads a file next to the note, as a `Blob`. Only some file types are allowed. |
 | `openFile(src)` | Opens a file in its default app. |
 | `openNote(src)` | Opens a note in Milo. |
@@ -155,6 +162,37 @@ Use `Mod` for Cmd on macOS and Ctrl elsewhere. A command receives
 `{ state, dispatch }`; return `true` if it handled the key, so other bindings
 can run when it did not. `api.ts` exports `toggleWrap` for wrapping the
 selection and `nodesIn(state, name)` for finding nodes.
+
+Give a binding a `label` and it is listed in Keyboard Shortcuts (⌘/) under
+your module's name:
+
+```ts
+keys: [{ key: 'Mod-Shift-m', run: toggleWrap('$'), label: 'Inline math' }],
+```
+
+## Slash commands
+
+`commands` adds entries to the menu that opens when you type `/` at the start
+of a line or after a space. Picking one replaces what was typed with `before`
+and `after`, with the cursor between them, or calls `run(view)` instead.
+
+```ts
+interface SlashCommand {
+  label: string;
+  detail?: string; // a hint, such as the syntax it writes
+  keywords?: string; // other words that find it
+  block?: boolean; // starts on its own line, apart from a paragraph above
+  before?: string;
+  after?: string;
+  run?(view: EditorView): void;
+}
+```
+
+```ts
+commands: [
+  { label: 'Math block', detail: '$$ … $$', keywords: 'equation', block: true, before: '$$\n', after: '\n$$' },
+],
+```
 
 ## Settings
 

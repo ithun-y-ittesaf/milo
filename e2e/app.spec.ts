@@ -55,7 +55,7 @@ test('saving an untouched file gives back the same bytes', async ({ page }) => {
 
 test('source view shows the raw text', async ({ page }) => {
   await openFile(page, 'a\n\n**b** $c$');
-  await page.keyboard.press(`${mod}+/`);
+  await page.keyboard.press(`${mod}+Alt+/`);
   await expect(page.locator('.cm-content')).toContainText('**b** $c$');
   await expect(page.locator('#mode')).toHaveText('Source');
 });
@@ -106,7 +106,7 @@ test('notes open in a Notecard, edited in place', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(card).toHaveCount(0);
   await page.keyboard.type('!');
-  await page.keyboard.press(`${mod}+/`);
+  await page.keyboard.press(`${mod}+Alt+/`);
   await expect(content).toContainText('Euler[^e]! wrote this.');
   await expect(content).toContainText('[^e]: Leonhard **Euler**, see $e^{i\\pi}$. Swiss.');
 });
@@ -124,7 +124,7 @@ test('a new note is written where you are', async ({ page }) => {
   await expect(page.locator('.cm-content')).not.toContainText('a note');
   await page.locator('.milo-note').hover();
   await expect(page.locator('.milo-notecard')).toContainText('a note');
-  await page.keyboard.press(`${mod}+/`);
+  await page.keyboard.press(`${mod}+Alt+/`);
   await expect(page.locator('.cm-content')).toContainText('Milo[^1] writes.');
   await expect(page.locator('.cm-content')).toContainText('[^1]: a note    second line');
 });

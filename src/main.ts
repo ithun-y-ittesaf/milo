@@ -4,7 +4,8 @@ import { Prec } from '@codemirror/state';
 import './style.css';
 import { MiloDocument } from './document';
 import { livePreview } from './editor/live-preview';
-import { editorState, previewMode } from './editor/setup';
+import { editorState, formattingKeys, previewMode } from './editor/setup';
+import { createShortcutsPanel, type ShortcutGroup } from './shortcuts/panel';
 import { builtinModules } from './modules';
 import { combine } from './modules/registry';
 import { createSettingsPanel } from './settings/panel';
@@ -21,7 +22,8 @@ function localStorageOrNull(): Storage | null {
   }
 }
 
-const settings = new SettingsStore(combine(builtinModules).settings, builtinPresets, localStorageOrNull());
+const modules = combine(builtinModules);
+const settings = new SettingsStore(modules.settings, builtinPresets, localStorageOrNull());
 applySettings(settings, document.documentElement);
 settings.subscribe(() => applySettings(settings, document.documentElement));
 
@@ -101,7 +103,8 @@ const extensions = [
       { key: 'Mod-o', run: () => perform('open') },
       { key: 'Mod-s', run: () => perform('save') },
       { key: 'Mod-Shift-s', run: () => perform('save-as') },
-      { key: 'Mod-/', run: toggleSource },
+      { key: 'Mod-/', run: () => (shortcuts.toggle(), true) },
+      { key: 'Mod-Alt-/', run: toggleSource },
       { key: 'Mod-,', run: () => (panel.open(), true) },
     ]),
   ),
@@ -121,7 +124,59 @@ view.focus();
 settings.subscribe(() => view.dispatch({ effects: settingsChanged.of(null) }));
 
 const panel = createSettingsPanel(settings, () => view.focus());
+
+/** What Keyboard Shortcuts lists: the app's own keys, then each module's labelled ones. */
+function shortcutGroups(): ShortcutGroup[] {
+  const byModule = new Map<string, ShortcutGroup>();
+  for (const { module, key, label } of modules.shortcuts) {
+    if (!byModule.has(module)) byModule.set(module, { name: module, shortcuts: [] });
+    byModule.get(module)!.shortcuts.push({ key, label });
+  }
+  const formatting = formattingKeys.flatMap((k) =>
+    !k.label || !k.key || /^Mod-[2-6]$/.test(k.key)
+      ? []
+      : [k.key === 'Mod-1' ? { key: k.key, to: 'Mod-6', label: 'Heading 1 to 6' } : { key: k.key, label: k.label }],
+  );
+  return [
+    {
+      name: 'File',
+      shortcuts: [
+        { key: 'Mod-n', label: 'New' },
+        { key: 'Mod-o', label: 'Open' },
+        { key: 'Mod-s', label: 'Save' },
+        { key: 'Mod-Shift-s', label: 'Save as' },
+      ],
+    },
+    {
+      name: 'View',
+      shortcuts: [
+        { key: 'Mod-/', label: 'Keyboard shortcuts' },
+        { key: 'Mod-Alt-/', label: 'Source view' },
+        { key: 'Mod-,', label: 'Customize' },
+      ],
+    },
+    {
+      name: 'Edit',
+      shortcuts: [
+        { key: 'Mod-z', label: 'Undo' },
+        { key: 'Mod-Shift-z', label: 'Redo' },
+        { key: 'Mod-f', label: 'Find' },
+      ],
+    },
+    { name: 'Formatting', shortcuts: formatting },
+    {
+      name: 'Blocks',
+      shortcuts: [
+        { key: '/', label: 'Insert a block (at line start or after a space)' },
+        { key: 'Enter', label: 'After ``` or $$: close the block' },
+      ],
+    },
+    ...byModule.values(),
+  ];
+}
+const shortcuts = createShortcutsPanel(shortcutGroups, () => view.focus());
 document.getElementById('customize')!.addEventListener('click', () => panel.open());
+document.getElementById('shortcuts')!.addEventListener('click', () => shortcuts.toggle());
 
 let title = '';
 let platform: Awaited<ReturnType<typeof loadPlatform>> | undefined;
@@ -155,6 +210,8 @@ platform.onMenu((id) => {
   if (id === 'undo') undo(view);
   else if (id === 'redo') redo(view);
   else if (id === 'settings') panel.open();
+  else if (id === 'shortcuts') shortcuts.toggle();
+  else if (id === 'source') toggleSource();
   else perform(id);
 });
 refresh();

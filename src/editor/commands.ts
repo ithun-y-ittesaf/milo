@@ -1,4 +1,5 @@
 import { EditorSelection, type StateCommand } from '@codemirror/state';
+import { nodesIn } from './nodes';
 
 /** How many copies of `char` sit directly before or after a position. */
 function run(text: string, char: string, from: 'start' | 'end'): number {
@@ -73,3 +74,27 @@ export function toggleHeading(level: number): StateCommand {
     return true;
   };
 }
+
+/** Enter at the end of a lone opening fence adds the closing fence below, with the cursor between. */
+export const closeFence: StateCommand = ({ state, dispatch }) => {
+  const range = state.selection.main;
+  if (state.selection.ranges.length > 1 || !range.empty) return false;
+  const line = state.doc.lineAt(range.head);
+  const fence = /^([ \t]*(?:>[ \t]?)*[ \t]*)(`{3,}|~{3,})[^`]*$/.exec(line.text);
+  if (!fence || range.head !== line.to) return false;
+  const block = nodesIn(state, 'FencedCode').find((n) => n.from >= line.from && n.from <= line.to);
+  // A closing fence, or an opening one already closed further down: an ordinary Enter.
+  if (!block) return false;
+  const lines = block.source.split('\n');
+  if (lines.length > 1 && /^[ \t]*(?:>[ \t]?)*[ \t]*(`{3,}|~{3,})[ \t]*$/.test(lines[lines.length - 1])) return false;
+  const [, indent, marks] = fence;
+  dispatch(
+    state.update({
+      changes: { from: range.head, insert: `\n${indent}\n${indent}${marks}` },
+      selection: { anchor: range.head + 1 + indent.length },
+      scrollIntoView: true,
+      userEvent: 'input',
+    }),
+  );
+  return true;
+};

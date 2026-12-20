@@ -92,6 +92,16 @@ fn menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> 
                     &Item::select_all(app, None)?,
                 ],
             )?,
+            &Submenu::with_items(
+                app,
+                "View",
+                true,
+                &[
+                    &entry("source", "Source View", "Cmd+Alt+/")?,
+                    &Item::separator(app)?,
+                    &entry("shortcuts", "Keyboard Shortcuts", "Cmd+/")?,
+                ],
+            )?,
         ],
     )
 }

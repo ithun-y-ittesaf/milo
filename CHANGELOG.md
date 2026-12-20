@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Tables are drawn as tables, LaTeX-style by default: centered, centered columns, rules above, below and under the header. Colons in the Markdown (`:--`, `:-:`, `--:`) set a column's alignment; Customize → Tables changes the default alignment, placement and lines. Click a cell to edit it; Tab and Shift+Tab move between cells, and Tab in the last cell adds a row.
+- Callouts: `> [!note]`, `> [!warning] Title`, `> [!tip]-` (folded) and the rest of GitHub's and Obsidian's types, drawn as colored boxes.
+- Code blocks are drawn as boxes with their language and a Copy button; the fences show while the cursor is inside.
+- Friendlier math: inline math shows its result under the TeX while you type it; block math is edited in a box with the result right under it; Enter after `$$` (or a code fence) adds the closing line.
+- Slash menu: type `/` at the start of a line or after a space to insert headings, lists, tasks, quotes, code, tables, math, callouts, notes, images and more.
+- Keyboard shortcuts: ⌘/ lists every shortcut, with a filter. Source view moves to ⌘⌥/.
+- Lists, quotes, headings and code now show inside Notecards, callouts and embedded notes.
+
 ## 0.1.2 (2026-12-19)
 
 - A note's text at the end of the file stays hidden while you write below your notes; the cursor steps around it. Customize → Note text → "Shown at the cursor" brings back the old behaviour.

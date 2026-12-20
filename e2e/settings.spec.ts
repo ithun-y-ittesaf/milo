@@ -105,10 +105,10 @@ test('note text stays hidden while writing below it, unless shown at the cursor'
   await page.keyboard.press('Delete');
   await page.keyboard.type('!');
   await expect(content).not.toContainText('a note');
-  await page.keyboard.press(`${mod}+/`);
+  await page.keyboard.press(`${mod}+Alt+/`);
   await expect(content).toHaveText('Milo[^1] writes.Next line.![^1]: a note');
   await expect(page.locator('.cm-line')).toHaveText(['Milo[^1] writes.', 'Next line.!', '', '[^1]: a note']);
-  await page.keyboard.press(`${mod}+/`);
+  await page.keyboard.press(`${mod}+Alt+/`);
 
   await page.keyboard.press(`${mod}+Comma`);
   await row(page, 'Note text').getByRole('radio', { name: 'Shown at the cursor' }).click();

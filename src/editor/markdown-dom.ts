@@ -31,9 +31,36 @@ const tags: Record<string, string> = {
   StrongEmphasis: 'strong',
   Strikethrough: 's',
   InlineCode: 'code',
+  BulletList: 'ul',
+  OrderedList: 'ol',
+  ListItem: 'li',
+  Blockquote: 'blockquote',
+  FencedCode: 'pre',
+  CodeBlock: 'pre',
+  ATXHeading1: 'h1',
+  ATXHeading2: 'h2',
+  ATXHeading3: 'h3',
+  ATXHeading4: 'h4',
+  ATXHeading5: 'h5',
+  ATXHeading6: 'h6',
 };
 
-const skipped = new Set(['EmphasisMark', 'CodeMark', 'LinkMark', 'URL', 'LinkTitle', 'StrikethroughMark', 'HeaderMark', 'QuoteMark', 'ListMark']);
+const skipped = new Set([
+  'EmphasisMark',
+  'CodeMark',
+  'CodeInfo',
+  'LinkMark',
+  'URL',
+  'LinkTitle',
+  'StrikethroughMark',
+  'HeaderMark',
+  'QuoteMark',
+  'ListMark',
+  'TaskMarker',
+]);
+
+/** Inside these, the source's own line breaks and quote markers are not text. */
+const blockish = new Set(['BulletList', 'OrderedList', 'ListItem', 'Blockquote']);
 
 export function renderMarkdown(
   state: EditorState,
@@ -82,7 +109,24 @@ export function renderMarkdown(
     const el = document.createElement(tag);
     // Links are shown, not followed: the app window must stay on Milo.
     if (node.name === 'Link') el.className = 'cm-link';
-    walk(node, el);
+    if (node.name === 'FencedCode' || node.name === 'CodeBlock') {
+      const code = node.getChild('CodeText');
+      el.textContent = code ? markdown.slice(code.from, code.to) : '';
+    } else if (blockish.has(node.name)) {
+      for (let child = node.firstChild; child; child = child.nextSibling) add(child, el);
+    } else {
+      walk(node, el);
+    }
+    if (node.name === 'ListItem') {
+      const task = node.getChild('Task')?.getChild('TaskMarker');
+      if (task) {
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.disabled = true;
+        box.checked = /x/i.test(markdown.slice(task.from, task.to));
+        el.prepend(box);
+      }
+    }
     parent.append(el);
   };
 
