@@ -34,4 +34,11 @@ export const tauri: Platform = {
   onMenu(handler) {
     void listen<string>('menu', (event) => handler(event.payload));
   },
+  setMenuKeys(keys) {
+    // "Mod-Shift-s" is "Cmd+Shift+S" to the menu, which only macOS has.
+    const accelerator = (key: string | null) => key && key.replace(/-(?!$)/g, '+').replace('Mod+', 'Cmd+');
+    void invoke('set_menu_keys', {
+      keys: Object.fromEntries(Object.entries(keys).map(([id, key]) => [id, accelerator(key)])),
+    }).catch((error) => console.error(error));
+  },
 };

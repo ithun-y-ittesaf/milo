@@ -31,3 +31,30 @@
 :root[data-tables-lines='none'] .milo-table thead tr { border-bottom: 1px solid var(--line); }
 
 .milo-table code { font-size: 0.88em; background: var(--wash); padding: 0 0.2em; border-radius: 3px; }
+
+/* The strip that adds a column, beside the table while the pointer is on it. */
+.milo-table-frame { position: relative; width: fit-content; margin: 0 auto; }
+:root[data-tables-position='left'] .milo-table-frame { margin: 0; }
+:root[data-tables-position='full'] .milo-table-frame { width: 100%; }
+.milo-table-add { display: none; }
+.cm-content > .milo-table-wrap { padding-inline: 20px; }
+.cm-content > .milo-table-wrap:not(.cm-rendered-below) { margin-inline: -20px; }
+.cm-content > .milo-table-wrap .milo-table-add {
+  display: block;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(100% + 3px);
+  width: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: var(--wash);
+  color: var(--muted);
+  font: 14px/1 system-ui, sans-serif;
+  cursor: pointer;
+  opacity: 0;
+}
+.milo-table-add::before { content: '+'; }
+.milo-table-wrap:hover .milo-table-add, .milo-table-add:focus-visible { opacity: 1; }
+.milo-table-add:hover { color: var(--ink); }

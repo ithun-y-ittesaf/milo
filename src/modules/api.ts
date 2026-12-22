@@ -117,8 +117,13 @@ export interface Renderer {
   render(content: string, element: HTMLElement, context: RenderContext): void | (() => void);
 }
 
-/** A key binding; with a label it is listed in Keyboard Shortcuts (⌘/). */
+/**
+ * A key binding. With an `id` and a `label` it is listed in Keyboard Shortcuts
+ * (⌘/), where users can change its keys; `key` is then only the default.
+ */
 export interface ModuleKey extends KeyBinding {
+  /** Names the shortcut in saved choices, so it must not change. */
+  id?: string;
   label?: string;
 }
 

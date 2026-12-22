@@ -1,4 +1,5 @@
 import { type MiloModule, type RenderContext, type StateCommand, nodesIn } from '../api';
+import { type ColumnEdit, columnAt, editColumn } from './columns';
 import { type Cell, cellsOf, parseTable } from './parse';
 import './style.css';
 
@@ -50,8 +51,54 @@ function renderTable(source: string, element: HTMLElement, context: RenderContex
     table.rows.forEach((cells, i) => body.append(row(cells, i + 2, 'td')));
     el.append(body);
   }
-  element.append(el);
+  const frame = document.createElement('div');
+  frame.className = 'milo-table-frame';
+  frame.append(el, addColumnButton(source, table.header.length - 1, context));
+  element.append(frame);
   return () => cleanups.forEach((cleanup) => cleanup());
+}
+
+/** The strip beside a table that adds a column at its end. */
+function addColumnButton(source: string, last: number, context: RenderContext) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'milo-table-add';
+  button.title = 'Add a column';
+  button.setAttribute('aria-label', 'Add a column');
+  button.addEventListener('mousedown', (event) => event.preventDefault());
+  button.addEventListener('click', () => {
+    const at = context.position();
+    if (at === null) return;
+    // The document's own text, since quote markers are not part of `source`.
+    const node = context.nodes('Table').find((n) => n.to > at);
+    if (!node || node.source.replace(/\n[ \t]*>[ \t]?/g, '\n') !== source) return;
+    const edit = editColumn(node.source, last, 'right');
+    if (!edit) return;
+    context.edit(edit.changes.map((c) => ({ ...c, from: node.from + c.from })));
+    context.moveCursor(node.from + edit.cursor);
+  });
+  return button;
+}
+
+/** Adds or deletes a column at the cursor. */
+function changeColumn(edit: ColumnEdit): StateCommand {
+  return ({ state, dispatch }) => {
+    const { head } = state.selection.main;
+    if (state.selection.ranges.length > 1) return false;
+    const table = nodesIn(state, 'Table').find((n) => n.from <= head && head <= n.to);
+    if (!table) return false;
+    const result = editColumn(table.source, columnAt(table.source, head - table.from), edit);
+    if (!result) return true;
+    dispatch(
+      state.update({
+        changes: result.changes.map((c) => ({ from: table.from + c.from, to: c.to && table.from + c.to, insert: c.insert })),
+        selection: { anchor: table.from + result.cursor },
+        scrollIntoView: true,
+        userEvent: 'input',
+      }),
+    );
+    return true;
+  };
 }
 
 /**
@@ -107,8 +154,11 @@ export const tables: MiloModule = {
   name: 'Tables',
   renderers: [{ node: 'Table', display: 'block', cursorOffset: 2, content: (source) => source, render: renderTable }],
   keys: [
-    { key: 'Tab', run: moveCell(1), label: 'Next table cell' },
-    { key: 'Shift-Tab', run: moveCell(-1), label: 'Previous table cell' },
+    { id: 'next-cell', key: 'Tab', run: moveCell(1), label: 'Next table cell' },
+    { id: 'previous-cell', key: 'Shift-Tab', run: moveCell(-1), label: 'Previous table cell' },
+    { id: 'column-right', key: 'Mod-Alt-ArrowRight', run: changeColumn('right'), label: 'Add a column to the right' },
+    { id: 'column-left', key: 'Mod-Alt-ArrowLeft', run: changeColumn('left'), label: 'Add a column to the left' },
+    { id: 'column-delete', key: 'Mod-Alt-Backspace', run: changeColumn('delete'), label: 'Delete the column' },
   ],
   settings: [
     {

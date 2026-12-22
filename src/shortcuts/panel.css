@@ -28,7 +28,7 @@
 .milo-shortcuts dl { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; margin: 0; }
 .milo-shortcuts dt { color: var(--ink); }
 .milo-shortcuts dd { margin: 0; color: var(--muted); text-align: right; white-space: nowrap; }
-.milo-shortcuts kbd {
+.milo-key {
   display: inline-block;
   min-width: 1.6em;
   padding: 1px 6px;
@@ -40,3 +40,12 @@
   font: 12px/1.4 system-ui, sans-serif;
   text-align: center;
 }
+kbd.milo-key { border-color: transparent; }
+button.milo-key { cursor: pointer; }
+button.milo-key:hover { border-color: var(--muted); }
+.milo-key-none { color: var(--muted); }
+.milo-key-listening { border-color: var(--accent) !important; color: var(--accent); }
+.milo-shortcuts-reset { margin-right: 6px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.milo-shortcuts-reset:hover { color: var(--ink); text-decoration: underline; }
+.milo-shortcuts footer { display: flex; gap: 10px; align-items: center; min-height: 47px; padding: 8px 18px; border-top: 1px solid var(--line); color: var(--muted); }
+.milo-shortcuts footer [role='status'] { flex: 1; }

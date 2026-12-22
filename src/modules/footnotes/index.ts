@@ -100,7 +100,7 @@ export const footnotes: MiloModule = {
     { id: 'delay', label: 'Hover delay', type: 'number', default: 0, min: 0, max: 1000, step: 50, unit: 'ms' },
   ],
   keys: [
-    { key: 'Mod-Alt-f', run: addNote, label: 'Add a note (Enter saves, Esc cancels)' },
+    { id: 'add', key: 'Mod-Alt-f', run: addNote, label: 'Add a note (Enter saves, Esc cancels)' },
     { key: 'Escape', run: backToText },
     { key: 'Enter', run: enterLeavesNote },
     { key: 'Backspace', run: deleteNote('backward') },

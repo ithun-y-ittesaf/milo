@@ -52,7 +52,7 @@ export const math: MiloModule = {
   syntax: [mathSyntax],
   renderers: [typeset('InlineMath', 'inline'), typeset('BlockMath', 'block')],
   keys: [
-    { key: 'Mod-Shift-m', run: toggleWrap('$'), label: 'Inline math' },
+    { id: 'inline', key: 'Mod-Shift-m', run: toggleWrap('$'), label: 'Inline math' },
     { key: 'Enter', run: closeMathBlock },
   ],
   commands: [

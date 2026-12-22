@@ -24,6 +24,7 @@ function setup(contents = 'a\r\nb\r\n') {
     setTitle: () => {},
     guardClose: () => {},
     onMenu: () => {},
+    setMenuKeys: () => {},
   };
   const doc = new MiloDocument(
     { state: () => state, load: (text) => (state = EditorState.create({ doc: text })) },
@@ -43,6 +44,22 @@ describe('MiloDocument', () => {
     await doc.save();
     expect(doc.dirty).toBe(false);
     expect(writes).toEqual([{ path: '/notes/x.md', contents: 'a\r\nb\r\nc', expected: 'a\r\nb\r\n' }]);
+  });
+
+  it('names the file with its folder', async () => {
+    const { doc } = setup();
+    expect(doc.location).toBe('Untitled');
+    await doc.open();
+    expect(doc.location).toBe('notes/x.md');
+    for (const [path, location] of [
+      ['/Users/me/Desktop/note.md', 'Desktop/note.md'],
+      ['C:\\Users\\me\\Desktop\\note.md', 'Desktop\\note.md'],
+      ['/note.md', 'note.md'],
+      ['note.md', 'note.md'],
+    ]) {
+      doc.path = path;
+      expect(doc.location).toBe(location);
+    }
   });
 
   it('keeps unsaved text unless the user agrees to discard it', async () => {

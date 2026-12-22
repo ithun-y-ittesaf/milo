@@ -1,6 +1,6 @@
 mod file;
 
-use std::path::PathBuf;
+use std::{collections::HashMap, path::PathBuf};
 
 #[tauri::command]
 fn read_document(path: PathBuf) -> Result<String, String> {
@@ -37,6 +37,32 @@ fn open_embed(app: tauri::AppHandle, document: Option<PathBuf>, src: String) -> 
     app.opener()
         .open_path(path.to_string_lossy(), None::<&str>)
         .map_err(|e| e.to_string())
+}
+
+/// Follows the user's shortcuts: the menu takes its keys before the page sees them.
+#[tauri::command]
+fn set_menu_keys(
+    app: tauri::AppHandle,
+    keys: HashMap<String, Option<String>>,
+) -> Result<(), String> {
+    use tauri::menu::MenuItemKind;
+    let Some(menu) = app.menu() else {
+        return Ok(());
+    };
+    for item in menu.items().map_err(|e| e.to_string())? {
+        let MenuItemKind::Submenu(submenu) = item else {
+            continue;
+        };
+        for (id, key) in &keys {
+            if let Some(MenuItemKind::MenuItem(entry)) = submenu.get(id.as_str()) {
+                // Keys the menu cannot show are left to the page.
+                entry
+                    .set_accelerator(key.as_deref())
+                    .map_err(|e| e.to_string())?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The stock macOS "Quit" item ends the process without telling the window,
@@ -115,7 +141,8 @@ pub fn run() {
             write_document,
             resolve_embed,
             read_embed,
-            open_embed
+            open_embed,
+            set_menu_keys
         ]);
 
     #[cfg(target_os = "macos")]
