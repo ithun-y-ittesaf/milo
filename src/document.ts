@@ -26,6 +26,11 @@ export class MiloDocument {
     return this.path?.split(/[\\/]/).pop() ?? 'Untitled';
   }
 
+  /** The file with the folder it is in, such as "Desktop/note.md". */
+  get location(): string {
+    return this.path && (/[^\\/]+[\\/][^\\/]+$/.exec(this.path)?.[0] ?? this.name) || this.name;
+  }
+
   get dirty(): boolean {
     return !this.editor.state().doc.eq(this.saved);
   }

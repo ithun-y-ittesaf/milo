@@ -25,6 +25,8 @@ export interface Platform {
   setTitle(title: string): void;
   guardClose(isDirty: () => boolean): void;
   onMenu(handler: (id: string) => void): void;
+  /** Shows these keys in the app menu, by menu item id. Null takes an item's keys away. */
+  setMenuKeys(keys: Record<string, string | null>): void;
 }
 
 const types: Record<string, string> = {
@@ -114,4 +116,5 @@ const browser: Platform = {
       if (isDirty()) event.preventDefault();
     }),
   onMenu: () => {},
+  setMenuKeys: () => {},
 };

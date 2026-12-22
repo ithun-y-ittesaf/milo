@@ -64,6 +64,33 @@ test('a click on a table cell edits that cell, and Tab moves between cells', asy
   expect(await source(page)).toBe('top\n\n| aA | b |\n| --- | --- |\n| one! | 2 |\n| new |  |');
 });
 
+test('columns are added and deleted with shortcuts, or with the strip beside the table', async ({ page }) => {
+  await openFile(page, 'top\n\n| a | b |\n| --- | --- |\n| one | two |\n');
+  await page.locator('.milo-table td', { hasText: 'one' }).click();
+  await page.keyboard.press(`${mod}+Alt+ArrowRight`);
+  await page.keyboard.type('mid');
+  await page.keyboard.press(`${mod}+Alt+ArrowLeft`);
+  await page.keyboard.type('x');
+  await page.keyboard.press(`${mod}+Alt+Backspace`);
+  expect(await source(page)).toBe('top\n\n| a | mid | b |\n| --- | --- | --- |\n| one |  | two |');
+
+  // While editing, then with the cursor elsewhere.
+  await page.locator('.milo-table').hover();
+  await page.getByRole('button', { name: 'Add a column' }).click();
+  await page.keyboard.type('c');
+  await page.locator('.cm-line', { hasText: 'top' }).click();
+  await expect(page.locator('.cm-rendered-below')).toHaveCount(0);
+  await page.locator('.milo-table').hover();
+  await page.getByRole('button', { name: 'Add a column' }).click();
+  await page.keyboard.type('d');
+  expect(await source(page)).toBe(
+    'top\n\n| a | mid | b | c | d |\n| --- | --- | --- | --- | --- |\n| one |  | two |  |  |',
+  );
+  await page.keyboard.press(`${mod}+z`);
+  await page.keyboard.press(`${mod}+z`);
+  await expect(page.locator('.milo-table th')).toHaveText(['a', 'mid', 'b', 'c']);
+});
+
 test('the slash menu inserts blocks', async ({ page }) => {
   await page.keyboard.type('Intro\n');
   await page.keyboard.type('/');

@@ -2,8 +2,8 @@
 
 Simple enough to just write. Flexible enough to become your own.
 
-Milo is an open-source Markdown editor for note-taking. It is early: the writing
-core works, and extensions, annotations and embeds are still to come.
+Milo is an open-source Markdown editor for note-taking. It is early, but
+writing, notes, embeds, customization and the module API all work.
 
 ## What works
 
@@ -12,7 +12,8 @@ core works, and extensions, annotations and embeds are still to come.
   math, its result shows right under the TeX.
 - Tables, drawn LaTeX-style by default: centered, with rules above, below and
   under the header. Colons in the Markdown set a column's alignment, and
-  Customize → Tables changes the default. Tab moves between cells.
+  Customize → Tables changes the default. Tab moves between cells;
+  ⌘⌥→, or the + beside the table, adds a column.
 - Callouts with GitHub's and Obsidian's syntax: `> [!note]`, `> [!warning] Title`,
   `> [!tip]-` to start folded.
 - A slash menu: type `/` at the start of a line to insert any block.
@@ -27,6 +28,9 @@ core works, and extensions, annotations and embeds are still to come.
   images, audio, other notes (shown inline, with Open), code files, and PDFs
   (a card that opens them in your PDF app). Web images load from the web.
 - Code blocks drawn as boxes, highlighted, with a Copy button.
+- An outline of the note's headings at the right edge: bars that open into a list
+  and jump to a section.
+- Shortcuts you can change: click one in Keyboard Shortcuts (⌘/).
 - Features built as modules: appearance, math, tables, callouts, notes and embeds.
 - Plain `.md` files. Lines you did not edit keep their exact bytes.
 
@@ -50,6 +54,8 @@ Download the installer for your system from the Releases page.
 
 ## Shortcuts
 
+These are the defaults; change any of them in Keyboard Shortcuts (⌘/).
+
 | Action | Keys (⌘ on macOS, Ctrl elsewhere) |
 | --- | --- |
 | New, open, save, save as | ⌘N, ⌘O, ⌘S, ⌘⇧S |
@@ -59,6 +65,7 @@ Download the installer for your system from the Releases page.
 | Heading 1 to 6 | ⌘1 … ⌘6 |
 | Insert a block (heading, list, table, math, callout…) | / at the start of a line |
 | Next or previous table cell | Tab, Shift+Tab |
+| Add a table column right or left; delete it | ⌘⌥→, ⌘⌥←; ⌘⌥⌫ |
 | Keyboard shortcuts | ⌘/ |
 | Source view | ⌘⌥/ |
 | Customize | ⌘, |
@@ -84,7 +91,8 @@ npm run tauri build    # installable app
 
 - `src/editor/`: Markdown and live preview
 - `src/modules/`: the module API and the built-in modules
-- `src/shortcuts/`: the Keyboard Shortcuts panel
+- `src/shortcuts/`: the Keyboard Shortcuts panel and the keys users chose
+- `src/outline/`: the outline at the right edge
 - `src/settings/`: saved settings, looks and the Customize panel
 - `src/files/`: line endings and byte-order marks
 - `src/document.ts`: the open file and unsaved changes
@@ -104,10 +112,11 @@ in [SECURITY.md](SECURITY.md).
 
 1. Foundation and writing (done, first pass)
 2. Extension API, with math as the first module (done, first pass)
-3. Notes as footnotes with an i-card (done, first pass)
+3. Notes as footnotes with a Notecard (done, first pass)
 4. Visual customization (done, first pass)
 5. Embeds: images, code, linked documents, PDFs (done, first pass)
-6. Public release (in progress)
+6. Public release (done, as pre-releases; the apps are not signed yet)
+7. Tables, callouts, code blocks and a slash menu (done, first pass)
 
 ## License
 

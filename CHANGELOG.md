@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 (2026-12-22)
+
+- Table columns: ⌘⌥→ and ⌘⌥← add one beside the cursor, ⌘⌥⌫ deletes it, and a + strip beside the table adds one at its end.
+- Every shortcut can be changed: open Keyboard Shortcuts (⌘/), click a shortcut and press the new keys. Keys already in use are only taken over if you say so.
+- Outline: bars at the right edge show the note's headings and where you are. Point at them for the list, click to jump. Customize → Outline hides it.
+- The bottom bar shows the folder the note is in, such as `Desktop/note.md`; point at it for the whole path.
+
 ## 0.2.0 (2026-12-20)
 
 - Tables are drawn as tables, LaTeX-style by default: centered, centered columns, rules above, below and under the header. Colons in the Markdown (`:--`, `:-:`, `--:`) set a column's alignment; Customize → Tables changes the default alignment, placement and lines. Click a cell to edit it; Tab and Shift+Tab move between cells, and Tab in the last cell adds a row.

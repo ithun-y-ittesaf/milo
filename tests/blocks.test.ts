@@ -8,8 +8,9 @@ import { coreCommands, matchScore } from '../src/editor/slash';
 import { parseCallout } from '../src/modules/callouts';
 import { closeMathBlock } from '../src/modules/math';
 import { mathSyntax } from '../src/modules/math/syntax';
+import { columnAt, type ColumnEdit, editColumn } from '../src/modules/tables/columns';
 import { cellsOf, parseTable } from '../src/modules/tables/parse';
-import { formatKey } from '../src/shortcuts/panel';
+import { formatKey } from '../src/shortcuts/keys';
 
 describe('tables', () => {
   it('splits rows on unescaped pipes', () => {
@@ -24,6 +25,42 @@ describe('tables', () => {
       ['1', '', '', ''],
       ['1', '2', '3', '4'],
     ]);
+  });
+});
+
+/** `^` marks the cursor, before and after. */
+function column(marked: string, edit: ColumnEdit) {
+  const at = marked.indexOf('^');
+  const source = marked.replace('^', '');
+  const result = editColumn(source, columnAt(source, at), edit);
+  if (!result) return null;
+  let text = source;
+  for (const { from, to = from, insert = '' } of [...result.changes].reverse()) text = text.slice(0, from) + insert + text.slice(to);
+  return text.slice(0, result.cursor) + '^' + text.slice(result.cursor);
+}
+
+describe('table columns', () => {
+  const table = '| a | b |\n| :-- | --- |\n| 1^ | 2 |';
+  it('adds one beside the cursor and leaves the rest alone', () => {
+    expect(column(table, 'right')).toBe('| a | ^ | b |\n| :-- | --- | --- |\n| 1 |  | 2 |');
+    expect(column(table, 'left')).toBe('| ^ | a | b |\n| --- | :-- | --- |\n|  | 1 | 2 |');
+  });
+  it('deletes the one at the cursor, but not the last one', () => {
+    expect(column(table, 'delete')).toBe('| b^ |\n| --- |\n| 2 |');
+    expect(column('| a | b^ |\n| - | - |\n| 1 | 2 |', 'delete')).toBe('| a^ |\n| - |\n| 1 |');
+    expect(column('| a^ |\n| - |', 'delete')).toBeNull();
+  });
+  it('handles missing outer pipes, short rows and quotes', () => {
+    const sources = ['a | b^\n--- | ---\n1 | 2\nx', '> | a | b^ |\n> | - | - |\n> | 1 |', '^a | b\n--- | ---\n1 | 2\nx'];
+    for (const source of sources)
+      for (const edit of ['left', 'right', 'delete'] as const) {
+        const text = column(source, edit)!.replace('^', '');
+        const lines = text.split('\n');
+        const width = edit === 'delete' ? 1 : 3;
+        expect(cellsOf(lines[0]), text).toHaveLength(width);
+        expect(cellsOf(lines[1]), text).toHaveLength(width);
+        expect(drawn(text.replace(/^> /gm, '')), text).toEqual(['Table']);
+      }
   });
 });
 

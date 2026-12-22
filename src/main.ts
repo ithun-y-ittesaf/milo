@@ -1,12 +1,15 @@
 import { redo, undo } from '@codemirror/commands';
-import { EditorView, keymap } from '@codemirror/view';
-import { Prec } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
 import './style.css';
 import { MiloDocument } from './document';
 import { livePreview } from './editor/live-preview';
-import { editorState, formattingKeys, previewMode } from './editor/setup';
+import { bindKeys, editKeys, editorState, formattingKeys, previewMode, shortcutKeys } from './editor/setup';
+import { createOutline } from './outline/outline';
+import { formatKey } from './shortcuts/keys';
 import { createShortcutsPanel, type ShortcutGroup } from './shortcuts/panel';
+import { ShortcutStore } from './shortcuts/store';
 import { builtinModules } from './modules';
+import type { ModuleKey } from './modules/api';
 import { combine } from './modules/registry';
 import { createSettingsPanel } from './settings/panel';
 import { builtinPresets } from './settings/presets';
@@ -96,30 +99,39 @@ const host: EmbedHost = {
   },
 };
 
+const fileKeys: ModuleKey[] = [
+  { id: 'app.new', key: 'Mod-n', run: () => perform('new'), label: 'New' },
+  { id: 'app.open', key: 'Mod-o', run: () => perform('open'), label: 'Open' },
+  { id: 'app.save', key: 'Mod-s', run: () => perform('save'), label: 'Save' },
+  { id: 'app.save-as', key: 'Mod-Shift-s', run: () => perform('save-as'), label: 'Save as' },
+];
+const viewKeys: ModuleKey[] = [
+  { id: 'app.shortcuts', key: 'Mod-/', run: () => (shortcuts.toggle(), true), label: 'Keyboard shortcuts' },
+  { id: 'app.source', key: 'Mod-Alt-/', run: toggleSource, label: 'Source view' },
+  { id: 'app.settings', key: 'Mod-,', run: () => (panel.open(), true), label: 'Customize' },
+];
+const allKeys = [...fileKeys, ...viewKeys, ...formattingKeys, ...editKeys, ...modules.keys];
+const keys = new ShortcutStore(
+  allKeys.flatMap(({ id, key, label }) => (id && key && label ? [{ id, key, label }] : [])),
+  localStorageOrNull(),
+);
+const boundKeys = () => bindKeys(allKeys, keys.get);
+
 const extensions = [
-  Prec.high(
-    keymap.of([
-      { key: 'Mod-n', run: () => perform('new') },
-      { key: 'Mod-o', run: () => perform('open') },
-      { key: 'Mod-s', run: () => perform('save') },
-      { key: 'Mod-Shift-s', run: () => perform('save-as') },
-      { key: 'Mod-/', run: () => (shortcuts.toggle(), true) },
-      { key: 'Mod-Alt-/', run: toggleSource },
-      { key: 'Mod-,', run: () => (panel.open(), true) },
-    ]),
-  ),
   settingsReader.of(settings.get),
   embedHost.of(host),
   EditorView.updateListener.of((update) => {
     if (update.docChanged) refresh();
+    outline.update(update);
   }),
 ];
 
 const view = new EditorView({
-  state: editorState('', preview, extensions),
+  state: editorState('', preview, extensions, builtinModules, boundKeys()),
   parent: document.getElementById('editor')!,
 });
 view.focus();
+const outline = createOutline(view);
 
 settings.subscribe(() => view.dispatch({ effects: settingsChanged.of(null) }));
 
@@ -127,43 +139,15 @@ const panel = createSettingsPanel(settings, () => view.focus());
 
 /** What Keyboard Shortcuts lists: the app's own keys, then each module's labelled ones. */
 function shortcutGroups(): ShortcutGroup[] {
-  const byModule = new Map<string, ShortcutGroup>();
-  for (const { module, key, label } of modules.shortcuts) {
-    if (!byModule.has(module)) byModule.set(module, { name: module, shortcuts: [] });
-    byModule.get(module)!.shortcuts.push({ key, label });
-  }
-  const formatting = formattingKeys.flatMap((k) =>
-    !k.label || !k.key || /^Mod-[2-6]$/.test(k.key)
-      ? []
-      : [k.key === 'Mod-1' ? { key: k.key, to: 'Mod-6', label: 'Heading 1 to 6' } : { key: k.key, label: k.label }],
-  );
+  const group = (name: string, list: readonly ModuleKey[]): ShortcutGroup => ({
+    name,
+    shortcuts: list.flatMap(({ id, label }) => (id && label ? [{ id, label, key: keys.get(id) }] : [])),
+  });
   return [
-    {
-      name: 'File',
-      shortcuts: [
-        { key: 'Mod-n', label: 'New' },
-        { key: 'Mod-o', label: 'Open' },
-        { key: 'Mod-s', label: 'Save' },
-        { key: 'Mod-Shift-s', label: 'Save as' },
-      ],
-    },
-    {
-      name: 'View',
-      shortcuts: [
-        { key: 'Mod-/', label: 'Keyboard shortcuts' },
-        { key: 'Mod-Alt-/', label: 'Source view' },
-        { key: 'Mod-,', label: 'Customize' },
-      ],
-    },
-    {
-      name: 'Edit',
-      shortcuts: [
-        { key: 'Mod-z', label: 'Undo' },
-        { key: 'Mod-Shift-z', label: 'Redo' },
-        { key: 'Mod-f', label: 'Find' },
-      ],
-    },
-    { name: 'Formatting', shortcuts: formatting },
+    group('File', fileKeys),
+    group('View', viewKeys),
+    group('Edit', editKeys),
+    group('Formatting', formattingKeys),
     {
       name: 'Blocks',
       shortcuts: [
@@ -171,10 +155,39 @@ function shortcutGroups(): ShortcutGroup[] {
         { key: 'Enter', label: 'After ``` or $$: close the block' },
       ],
     },
-    ...byModule.values(),
+    ...[...new Set(modules.shortcuts.map((s) => s.module))].map((name) =>
+      group(name, modules.shortcuts.filter((s) => s.module === name)),
+    ),
   ];
 }
-const shortcuts = createShortcutsPanel(shortcutGroups, () => view.focus());
+const shortcuts = createShortcutsPanel(shortcutGroups, keys, {
+  onClose: () => view.focus(),
+  // The menu would act on the keys being pressed instead of letting them be recorded.
+  onRecord: (recording) => platform?.setMenuKeys(menuKeys(recording)),
+});
+
+/** Menu items are called like the app's shortcuts, without "app.". */
+function menuKeys(off = false) {
+  return Object.fromEntries(
+    [...fileKeys, ...viewKeys].map(({ id }) => [id!.slice('app.'.length), (!off && keys.get(id!)) || null]),
+  );
+}
+
+/** Puts the current keys in the menu and on the buttons of the bottom bar. */
+function showKeys() {
+  platform?.setMenuKeys(menuKeys());
+  const hint = (button: string, text: string, id: string) => {
+    const key = keys.get(id);
+    document.getElementById(button)!.title = key ? `${text} (${formatKey(key)})` : text;
+  };
+  hint('shortcuts', 'Keyboard shortcuts', 'app.shortcuts');
+  hint('customize', 'Customize', 'app.settings');
+  hint('mode', 'Toggle source view', 'app.source');
+}
+keys.subscribe(() => {
+  view.dispatch({ effects: shortcutKeys.reconfigure(boundKeys()) });
+  showKeys();
+});
 document.getElementById('customize')!.addEventListener('click', () => panel.open());
 document.getElementById('shortcuts')!.addEventListener('click', () => shortcuts.toggle());
 
@@ -184,7 +197,8 @@ let platform: Awaited<ReturnType<typeof loadPlatform>> | undefined;
 function refresh() {
   if (!file || !platform) return;
   const label = (file.dirty ? '• ' : '') + file.name;
-  nameLabel.textContent = label;
+  nameLabel.textContent = (file.dirty ? '• ' : '') + file.location;
+  nameLabel.title = file.path ?? '';
   if (title !== label) platform.setTitle(`${(title = label)} · Milo`);
 }
 
@@ -199,7 +213,8 @@ file = new MiloDocument(
     state: () => view.state,
     load: (text) => {
       embedCache.clear();
-      view.setState(editorState(text, preview, extensions));
+      view.setState(editorState(text, preview, extensions, builtinModules, boundKeys()));
+      outline.refresh();
     },
   },
   platform,
@@ -214,4 +229,5 @@ platform.onMenu((id) => {
   else if (id === 'source') toggleSource();
   else perform(id);
 });
+showKeys();
 refresh();

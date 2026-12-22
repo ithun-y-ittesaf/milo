@@ -163,11 +163,12 @@ Use `Mod` for Cmd on macOS and Ctrl elsewhere. A command receives
 can run when it did not. `api.ts` exports `toggleWrap` for wrapping the
 selection and `nodesIn(state, name)` for finding nodes.
 
-Give a binding a `label` and it is listed in Keyboard Shortcuts (⌘/) under
-your module's name:
+Give a binding a `label` and an `id` and it is listed in Keyboard Shortcuts
+(⌘/) under your module's name, where users can change its keys. `key` is the
+default. Choices are saved under the `id`, so keep it the same:
 
 ```ts
-keys: [{ key: 'Mod-Shift-m', run: toggleWrap('$'), label: 'Inline math' }],
+keys: [{ id: 'inline', key: 'Mod-Shift-m', run: toggleWrap('$'), label: 'Inline math' }],
 ```
 
 ## Slash commands

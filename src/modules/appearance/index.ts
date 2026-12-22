@@ -38,5 +38,15 @@ export const appearance: MiloModule = {
     { id: 'size', label: 'Text size', type: 'number', default: 17, min: 13, max: 24, step: 1, unit: 'px' },
     { id: 'width', label: 'Line width', type: 'number', default: 46, min: 30, max: 70, step: 2, unit: 'rem' },
     { id: 'spacing', label: 'Line spacing', type: 'number', default: 1.65, min: 1.3, max: 2.1, step: 0.05 },
+    {
+      id: 'outline',
+      label: 'Outline',
+      type: 'choice',
+      default: 'show',
+      options: [
+        { value: 'show', label: 'Shown' },
+        { value: 'hide', label: 'Hidden' },
+      ],
+    },
   ],
 };
